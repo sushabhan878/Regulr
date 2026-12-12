@@ -15,6 +15,8 @@ const CATALOGUE = [
   { key: '2048', name: '2048', emoji: '🔢', size: '~5 KB' },
   { key: 'tictactoe', name: 'Tic-Tac-Toe', emoji: '⭕', size: '~4 KB' },
   { key: 'snake', name: 'Snake', emoji: '🐍', size: '~5 KB' },
+  { key: 'stack', name: 'Burger Stack', emoji: '🍔', size: '~4 KB' },
+  { key: 'scramble', name: 'Word Scramble', emoji: '🔤', size: '~5 KB' },
 ];
 
 type Prize = { label: string; weight: number; offerId: string | null };
@@ -44,6 +46,11 @@ export function GamesForm({
   const [busy, setBusy] = useState(false);
 
   const totalWeight = prizes.reduce((s, p) => s + (Number(p.weight) || 0), 0);
+  const prizeWeight = prizes.reduce(
+    (s, p) => s + (p.offerId ? Number(p.weight) || 0 : 0),
+    0,
+  );
+  const winChance = totalWeight ? Math.round((prizeWeight / totalWeight) * 100) : 0;
 
   const update = (i: number, patch: Partial<Prize>) =>
     setPrizes((cur) => cur.map((p, idx) => (idx === i ? { ...p, ...patch } : p)));
@@ -148,60 +155,109 @@ export function GamesForm({
           />
 
           <div>
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <span className="label mb-0">Wheel segments</span>
               <span className="text-[13.5px] text-muted">
-                {prizes.length} segments · total weight {totalWeight}
+                {prizes.length} segments · total weight {totalWeight} ·{' '}
+                <span className="font-semibold text-fg">{winChance}%</span> chance of a
+                prize
               </span>
+            </div>
+
+            {/* Column headings, once, above the rows - not inside the first
+                row, which made that row taller than the rest and pushed its
+                inputs out of line with the ones below. */}
+            <div
+              className="mb-1.5 hidden grid-cols-[minmax(0,1fr)_76px_80px_minmax(0,1.2fr)_40px] gap-3 px-3 text-[12px] font-bold uppercase tracking-wide text-muted sm:grid"
+              aria-hidden="true"
+            >
+              <span>Wheel label</span>
+              <span>Weight</span>
+              <span>Chance</span>
+              <span>Offer granted</span>
+              <span />
             </div>
 
             <ul className="space-y-2">
               {prizes.map((prize, i) => {
-                const chance = totalWeight
-                  ? Math.round((Number(prize.weight) / totalWeight) * 100)
-                  : 0;
+                const weight = Number(prize.weight) || 0;
+                const share = totalWeight ? (weight / totalWeight) * 100 : 0;
+                const chance = share > 0 && share < 1 ? '<1' : String(Math.round(share));
                 return (
                   <li
                     key={i}
-                    className="grid grid-cols-[1fr_84px_1fr_auto] items-end gap-2 rounded-control border border-border p-2.5"
+                    className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_40px] items-center gap-x-3 gap-y-2 rounded-control border border-border bg-surface p-3 sm:grid-cols-[minmax(0,1fr)_76px_80px_minmax(0,1.2fr)_40px]"
                   >
-                    <Input
-                      label={i === 0 ? 'Label on the wheel' : undefined}
-                      value={prize.label}
-                      onChange={(e) => update(i, { label: e.target.value })}
-                      placeholder="10% off"
-                      maxLength={40}
-                    />
-                    <Input
-                      label={i === 0 ? 'Weight' : undefined}
-                      type="number"
-                      min="0"
-                      value={String(prize.weight)}
-                      onChange={(e) => update(i, { weight: Number(e.target.value) })}
-                      hint={i === 0 ? undefined : `${chance}%`}
-                    />
-                    <Select
-                      label={i === 0 ? 'Offer granted' : undefined}
-                      value={prize.offerId ?? ''}
-                      onChange={(e) => update(i, { offerId: e.target.value || null })}
+                    <div className="order-1 col-span-3 sm:order-none sm:col-span-1">
+                      <Input
+                        aria-label={`Segment ${i + 1} label`}
+                        value={prize.label}
+                        onChange={(e) => update(i, { label: e.target.value })}
+                        placeholder="10% off"
+                        maxLength={40}
+                      />
+                    </div>
+
+                    <div className="order-2 sm:order-none">
+                      <Input
+                        aria-label={`Segment ${i + 1} weight`}
+                        type="number"
+                        min="0"
+                        max="1000"
+                        inputMode="numeric"
+                        value={String(prize.weight)}
+                        onChange={(e) => update(i, { weight: Number(e.target.value) })}
+                        className="text-center tabular-nums"
+                      />
+                    </div>
+
+                    <div
+                      className="order-3 sm:order-none"
+                      aria-label={`Comes up ${chance}% of the time`}
                     >
-                      <option value="">Nothing (a blank)</option>
-                      {prizeOffers.map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {o.title}
-                          {o.code ? ` (${o.code})` : ''}
-                        </option>
-                      ))}
-                    </Select>
+                      {weight === 0 ? (
+                        <span className="text-[13px] font-medium text-muted">Retired</span>
+                      ) : (
+                        <>
+                          <span className="block text-[15px] font-bold tabular-nums">
+                            {chance}%
+                          </span>
+                          <span className="mt-1 block h-1.5 overflow-hidden rounded-pill bg-surface-2">
+                            <span
+                              className="block h-full rounded-pill bg-accent"
+                              style={{ width: `${Math.min(100, share)}%` }}
+                            />
+                          </span>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="order-5 col-span-3 sm:order-none sm:col-span-1">
+                      <Select
+                        aria-label={`Segment ${i + 1} offer`}
+                        value={prize.offerId ?? ''}
+                        onChange={(e) => update(i, { offerId: e.target.value || null })}
+                      >
+                        <option value="">Nothing (a blank)</option>
+                        {prizeOffers.map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.title}
+                            {o.code ? ` (${o.code})` : ''}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+
                     <button
                       onClick={() =>
                         setPrizes((cur) => cur.filter((_, idx) => idx !== i))
                       }
                       disabled={prizes.length <= 2}
-                      aria-label="Remove segment"
-                      className="mb-1 rounded p-2 text-muted disabled:opacity-30 hover:text-danger"
+                      aria-label={`Remove segment ${i + 1}`}
+                      title={prizes.length <= 2 ? 'A wheel needs at least two segments' : 'Remove segment'}
+                      className="order-4 flex h-10 w-10 items-center justify-center justify-self-end rounded-control text-muted hover:bg-danger/10 hover:text-danger disabled:pointer-events-none disabled:opacity-30 sm:order-none"
                     >
-                      <Icon name="trash" size={15} />
+                      <Icon name="trash" size={16} />
                     </button>
                   </li>
                 );

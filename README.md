@@ -198,7 +198,7 @@ components/
   ui/                    design-system primitives (button, sheet, modal, fields, toast, icons)
   customer/              guest screens
   admin/                 dashboard screens
-  games/                 the five games, one lazy chunk each
+  games/                 the seven games, one lazy chunk each
 db/
   schema.ts              13 tables, every one carrying restaurant_id
   index.ts seed.ts migrate.ts reset.ts
@@ -251,8 +251,8 @@ query, write schema and cache tags; `/api/admin/[resource]` and
 `/api/admin/[resource]/[id]` dispatch through it. Adding a resource is an entry
 in that map.
 
-**Games are in-house React, not Phaser.** Five games — Spin to Win, Memory
-Match, 2048, Tic-Tac-Toe, Snake — each `next/dynamic`-imported, 4–6 KB apiece,
+**Games are in-house React, not Phaser.** Seven games — Spin to Win, Memory
+Match, 2048, Tic-Tac-Toe, Snake, Burger Stack, Word Scramble — each `next/dynamic`-imported, 4–6 KB apiece,
 with no third-party ads to put in front of a guest. The PRD allowed embedded
 licensed games; the trade was a ~1 MB engine and someone else's ad policy
 against a slower Menu tab, so they were written here instead.

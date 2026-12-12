@@ -6,7 +6,7 @@ import { restaurants, type GamesConfig, type Restaurant } from '@/db/schema';
 import { TAGS } from '@/lib/cache';
 
 export const DEFAULT_GAMES_CONFIG: GamesConfig = {
-  enabled: ['memory', '2048', 'tictactoe', 'snake'],
+  enabled: ['memory', '2048', 'tictactoe', 'snake', 'stack', 'scramble'],
   spin: { enabled: true, cooldownHours: 24, prizes: [] },
 };
 

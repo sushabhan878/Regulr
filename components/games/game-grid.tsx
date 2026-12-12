@@ -55,6 +55,18 @@ const GAMES: Record<
     emoji: '🐍',
     load: dynamic(() => import('./snake'), { loading, ssr: false }),
   },
+  stack: {
+    title: 'Burger Stack',
+    blurb: 'Build the tallest burger',
+    emoji: '🍔',
+    load: dynamic(() => import('./burger-stack'), { loading, ssr: false }),
+  },
+  scramble: {
+    title: 'Word Scramble',
+    blurb: 'Unscramble the dishes',
+    emoji: '🔤',
+    load: dynamic(() => import('./word-scramble'), { loading, ssr: false }),
+  },
 };
 
 export function GameGrid({

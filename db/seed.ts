@@ -89,7 +89,7 @@ async function main() {
   }
 
   const gamesConfig: GamesConfig = {
-    enabled: ['memory', '2048', 'tictactoe', 'snake'],
+    enabled: ['memory', '2048', 'tictactoe', 'snake', 'stack', 'scramble'],
     spin: {
       enabled: true,
       cooldownHours: 24,
