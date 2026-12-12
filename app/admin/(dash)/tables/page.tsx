@@ -1,0 +1,23 @@
+import { PageTitle } from '@/components/admin/page-title';
+import { TablesManager } from '@/components/admin/tables-manager';
+import { adminPageContext } from '@/lib/auth';
+import { siteUrls } from '@/lib/data/urls';
+
+export const dynamic = 'force-dynamic';
+
+export default async function TablesAdminPage() {
+  const { restaurant } = await adminPageContext();
+  // The QR codes have to carry this restaurant's own guest address, not the
+  // deployment's: they get printed and stuck to tables.
+  const urls = await siteUrls({ restaurantId: restaurant.id, slug: restaurant.slug });
+
+  return (
+    <>
+      <PageTitle
+        title="Tables & QR"
+        subtitle="One QR per table. Scanning it opens the menu with that table already selected."
+      />
+      <TablesManager baseUrl={urls.menu} />
+    </>
+  );
+}

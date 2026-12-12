@@ -1,0 +1,344 @@
+/** Order placement and reads. The write path runs in one transaction. */
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { db } from '@/db';
+import {
+  counters,
+  customers,
+  diningTables,
+  offerRedemptions,
+  offers,
+  orderItems,
+  orders,
+  type MenuItem,
+  type Offer,
+  type Order,
+  type OrderStatus,
+} from '@/db/schema';
+import { quoteOrder, type QuoteLine } from '@/lib/offers';
+import { localDayKey } from '@/lib/time';
+
+/* ------------------------------ order number ----------------------------- */
+
+/**
+ * Atomic per-restaurant, per-day counter: "261213-012" (YYMMDD-NNN).
+ *
+ * The day is the restaurant's local day (APP_TIMEZONE), not UTC's, so the
+ * count restarts at local midnight rather than at 05:30 in India.
+ */
+async function nextOrderNumber(restaurantId: string): Promise<string> {
+  const day = localDayKey();
+  const key = `order:${restaurantId}:${day}`;
+  const rows = await db.execute(sql`
+    INSERT INTO counters (key, value) VALUES (${key}, 1)
+    ON CONFLICT (key) DO UPDATE SET value = counters.value + 1, updated_at = now()
+    RETURNING value
+  `);
+  const n = Number((rows.rows?.[0] as { value?: number } | undefined)?.value ?? 1);
+  return `${day}-${String(n).padStart(3, '0')}`;
+}
+
+/* -------------------------------- create --------------------------------- */
+
+export type CreateOrderInput = {
+  restaurantId: string;
+  customerId: string;
+  tableId: string | null;
+  note: string | null;
+  lines: { item: MenuItem; quantity: number; note?: string | null }[];
+  offer: Offer | null;
+  freeItem: MenuItem | null;
+  taxPercent: number;
+};
+
+/**
+ * An offer that ran out between the eligibility check and the write.
+ *
+ * `checkEligibility` runs in the route against a row read moments earlier.
+ * That read is not a reservation, so between it and the insert the last
+ * redemption can be taken by somebody else - and before this existed both
+ * guests passed the check and both incremented `usedCount`, leaving the
+ * restaurant honouring more redemptions than it offered. Thrown from inside
+ * the transaction, so the order rolls back with it and the guest is told the
+ * offer is gone rather than quietly charged the undiscounted total.
+ */
+export class OfferUnavailable extends Error {
+  constructor(readonly reason: 'usage_limit' | 'per_customer_limit') {
+    super(reason);
+    this.name = 'OfferUnavailable';
+  }
+}
+
+export type CreateOrderResult = {
+  order: Order;
+  orderNumber: string;
+};
+
+export async function createOrder(input: CreateOrderInput): Promise<CreateOrderResult> {
+  const quoteLines: QuoteLine[] = input.lines.map((l) => ({
+    item: l.item,
+    quantity: l.quantity,
+    note: l.note ?? null,
+  }));
+
+  const quote = quoteOrder({
+    lines: quoteLines,
+    offer: input.offer,
+    freeItem: input.freeItem,
+    taxPercent: input.taxPercent,
+  });
+
+  const orderNumber = await nextOrderNumber(input.restaurantId);
+
+  const created = await db.transaction(async (tx) => {
+    // Before anything is written: take the offer row, and re-check the limits
+    // against what it says now rather than what it said in the route.
+    if (input.offer) await claimOffer(tx, input.offer.id, input.customerId);
+
+    const [order] = await tx
+      .insert(orders)
+      .values({
+        restaurantId: input.restaurantId,
+        orderNumber,
+        tableId: input.tableId,
+        customerId: input.customerId,
+        status: 'new',
+        subtotal: quote.subtotal,
+        discount: quote.discount,
+        tax: quote.tax,
+        total: quote.total,
+        offerId: quote.offerId,
+        note: input.note,
+      })
+      .returning();
+
+    await tx.insert(orderItems).values(
+      quote.lines.map((l) => ({
+        restaurantId: input.restaurantId,
+        orderId: order.id,
+        menuItemId: l.item.id,
+        nameSnapshot: l.free ? `${l.item.name} (free)` : l.item.name,
+        priceSnapshot: l.item.price,
+        quantity: l.quantity,
+        note: l.note ?? null,
+      })),
+    );
+
+    // The guest just became a (returning) customer.
+    await tx
+      .update(customers)
+      .set({
+        visitCount: sql`${customers.visitCount} + 1`,
+        totalSpent: sql`${customers.totalSpent} + ${quote.total}`,
+        lastVisitAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(customers.id, input.customerId));
+
+    if (input.offer) {
+      await tx
+        .update(offers)
+        .set({ usedCount: sql`${offers.usedCount} + 1`, updatedAt: new Date() })
+        .where(eq(offers.id, input.offer.id));
+
+      await tx.insert(offerRedemptions).values({
+        restaurantId: input.restaurantId,
+        offerId: input.offer.id,
+        customerId: input.customerId,
+        orderId: order.id,
+      });
+    }
+
+    return order;
+  });
+
+  return { order: created, orderNumber };
+}
+
+/**
+ * Lock one offer and confirm it still has room, for this guest and overall.
+ *
+ * `FOR UPDATE` holds the row until the transaction ends, so a second order
+ * using the SAME offer waits here rather than racing past. Orders that use a
+ * different offer, or none, are unaffected - the lock is one row wide, held for
+ * the few milliseconds the insert takes.
+ *
+ * The limits are read back from the locked row, not taken from the caller's
+ * copy, because the caller's copy is exactly the stale thing being guarded
+ * against.
+ */
+async function claimOffer(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  offerId: string,
+  customerId: string,
+): Promise<void> {
+  const res = await tx.execute(sql`
+    SELECT used_count, usage_limit, per_customer_limit
+    FROM offers
+    WHERE id = ${offerId}
+    FOR UPDATE
+  `);
+  const row = (res as unknown as { rows?: Row[] }).rows?.[0];
+
+  // Deleted between the check and here. Treat it as spent rather than 500.
+  if (!row) throw new OfferUnavailable('usage_limit');
+
+  if (row.usage_limit > 0 && row.used_count >= row.usage_limit) {
+    throw new OfferUnavailable('usage_limit');
+  }
+
+  if (row.per_customer_limit > 0) {
+    const [counted] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(offerRedemptions)
+      .where(
+        and(
+          eq(offerRedemptions.offerId, offerId),
+          eq(offerRedemptions.customerId, customerId),
+        ),
+      );
+    if (Number(counted?.n ?? 0) >= row.per_customer_limit) {
+      throw new OfferUnavailable('per_customer_limit');
+    }
+  }
+}
+
+type Row = {
+  used_count: number;
+  usage_limit: number;
+  per_customer_limit: number;
+};
+
+/* --------------------------------- reads --------------------------------- */
+
+export type OrderDetail = Order & {
+  items: { id: string; nameSnapshot: string; priceSnapshot: number; quantity: number; note: string | null }[];
+  tableNumber: number | null;
+  tableLabel: string | null;
+  customerName: string | null;
+  customerMobile: string | null;
+  offerTitle: string | null;
+};
+
+export async function getOrderDetail(
+  restaurantId: string,
+  orderId: string,
+): Promise<OrderDetail | null> {
+  const [row] = await db
+    .select({
+      order: orders,
+      tableNumber: diningTables.number,
+      tableLabel: diningTables.label,
+      customerName: customers.name,
+      customerMobile: customers.mobile,
+      offerTitle: offers.title,
+    })
+    .from(orders)
+    .leftJoin(diningTables, eq(orders.tableId, diningTables.id))
+    .leftJoin(customers, eq(orders.customerId, customers.id))
+    .leftJoin(offers, eq(orders.offerId, offers.id))
+    .where(and(eq(orders.restaurantId, restaurantId), eq(orders.id, orderId)))
+    .limit(1);
+
+  if (!row) return null;
+
+  const items = await db
+    .select({
+      id: orderItems.id,
+      nameSnapshot: orderItems.nameSnapshot,
+      priceSnapshot: orderItems.priceSnapshot,
+      quantity: orderItems.quantity,
+      note: orderItems.note,
+    })
+    .from(orderItems)
+    .where(eq(orderItems.orderId, orderId));
+
+  return {
+    ...row.order,
+    items,
+    tableNumber: row.tableNumber ?? null,
+    tableLabel: row.tableLabel ?? null,
+    customerName: row.customerName ?? null,
+    customerMobile: row.customerMobile ?? null,
+    offerTitle: row.offerTitle ?? null,
+  };
+}
+
+export type OrderListRow = {
+  id: string;
+  orderNumber: string;
+  status: OrderStatus;
+  total: number;
+  createdAt: Date;
+  tableNumber: number | null;
+  customerName: string | null;
+  customerMobile: string | null;
+  itemCount: number;
+};
+
+export async function listOrders(
+  restaurantId: string,
+  opts: { status?: OrderStatus | 'open'; tableId?: string; limit?: number } = {},
+): Promise<OrderListRow[]> {
+  const conditions = [eq(orders.restaurantId, restaurantId)];
+  if (opts.status === 'open') {
+    conditions.push(inArray(orders.status, ['new', 'preparing', 'ready']));
+  } else if (opts.status) {
+    conditions.push(eq(orders.status, opts.status));
+  }
+  if (opts.tableId) conditions.push(eq(orders.tableId, opts.tableId));
+
+  const rows = await db
+    .select({
+      id: orders.id,
+      orderNumber: orders.orderNumber,
+      status: orders.status,
+      total: orders.total,
+      createdAt: orders.createdAt,
+      tableNumber: diningTables.number,
+      customerName: customers.name,
+      customerMobile: customers.mobile,
+      itemCount: sql<number>`(
+        SELECT COALESCE(SUM(oi.quantity), 0)::int
+        FROM order_items oi WHERE oi.order_id = ${orders.id}
+      )`,
+    })
+    .from(orders)
+    .leftJoin(diningTables, eq(orders.tableId, diningTables.id))
+    .leftJoin(customers, eq(orders.customerId, customers.id))
+    .where(and(...conditions))
+    .orderBy(desc(orders.createdAt))
+    .limit(opts.limit ?? 100);
+
+  return rows as OrderListRow[];
+}
+
+export async function updateOrderStatus(
+  restaurantId: string,
+  orderId: string,
+  status: OrderStatus,
+) {
+  const [row] = await db
+    .update(orders)
+    .set({ status, updatedAt: new Date() })
+    .where(and(eq(orders.restaurantId, restaurantId), eq(orders.id, orderId)))
+    .returning();
+  return row ?? null;
+}
+
+/** Live status for the guest's confirmation screen. */
+export async function getOrderStatus(restaurantId: string, orderId: string) {
+  const [row] = await db
+    .select({
+      id: orders.id,
+      orderNumber: orders.orderNumber,
+      status: orders.status,
+      total: orders.total,
+      createdAt: orders.createdAt,
+      updatedAt: orders.updatedAt,
+    })
+    .from(orders)
+    .where(and(eq(orders.restaurantId, restaurantId), eq(orders.id, orderId)))
+    .limit(1);
+  return row ?? null;
+}
+

@@ -1,0 +1,237 @@
+/* System font stacks. No webfont download, no render-blocking request, and
+   nothing to fetch at build time - which keeps first load well under budget. */
+:root {
+  --font-sans: 'Inter', 'SF Pro Text', -apple-system, BlinkMacSystemFont,
+    'Segoe UI Variable Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+  --font-serif: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua',
+    Palatino, Georgia;
+}
+
+@import './themes.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    background-color: rgb(var(--c-bg));
+    color-scheme: light;
+  }
+
+  [data-theme='modern_dark'] {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-bg text-fg font-body antialiased;
+    /* No horizontal scroll at 360px, ever. */
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-heading;
+  }
+
+  /* Visible, theme-aware focus ring for keyboard users. */
+  :focus-visible {
+    outline: 2px solid rgb(var(--c-accent));
+    outline-offset: 2px;
+  }
+
+  input, select, textarea, button {
+    font: inherit;
+  }
+
+  /* Stop iOS Safari zooming when a 16px-or-smaller input is focused. */
+  input, select, textarea {
+    font-size: max(16px, 1em);
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-surface rounded-card shadow-card;
+    border: var(--card-border-width) solid rgb(var(--c-border));
+  }
+
+  .tap {
+    @apply min-h-[44px] min-w-[44px] transition-transform active:scale-[0.97];
+  }
+
+  /*
+   * shrink-0 is what makes the row scroll. Without it the chips are flex items
+   * that compress to fit, and because the label is nowrap the text spills out
+   * of its own pill instead of the row overflowing into a scroll.
+   */
+  .chip {
+    @apply inline-flex shrink-0 items-center justify-center rounded-pill border
+           border-border bg-surface px-4 py-2 text-sm font-medium whitespace-nowrap
+           transition-colors;
+  }
+
+  .chip-active {
+    @apply border-transparent bg-accent text-accent-fg;
+  }
+
+  .btn {
+    @apply tap inline-flex items-center justify-center gap-2 rounded-control px-4 py-3
+           text-[15px] font-semibold disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply btn bg-accent text-accent-fg shadow-glow;
+  }
+
+  .btn-secondary {
+    @apply btn border border-border bg-surface text-fg;
+  }
+
+  .btn-ghost {
+    @apply btn text-accent;
+  }
+
+  .field {
+    @apply w-full rounded-control border border-border bg-surface px-3.5 py-3 text-fg
+           transition-colors placeholder:text-muted/70 focus:border-accent
+           focus:outline-none focus:ring-2 focus:ring-accent/20;
+  }
+
+  /*
+   * Native select and date controls are drawn by the OS, so they arrive in a
+   * different font, height and colour from every other field. These rules pull
+   * them back into the design system; the chevron itself is a real element in
+   * <Select> so that it inherits the theme's colour.
+   */
+  .field-select {
+    @apply field cursor-pointer appearance-none pr-10;
+  }
+
+  .field option,
+  .field optgroup {
+    background-color: rgb(var(--c-surface));
+    color: rgb(var(--c-fg));
+  }
+
+  .field::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.5;
+    transition: opacity 0.15s ease;
+  }
+  .field:hover::-webkit-calendar-picker-indicator,
+  .field:focus::-webkit-calendar-picker-indicator {
+    opacity: 1;
+  }
+  /* The indicator is a black bitmap, invisible on a near-black background. */
+  [data-theme='modern_dark'] .field::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+  }
+  /* Chrome centres the value oddly once the spin fields are hidden. */
+  .field::-webkit-datetime-edit {
+    @apply text-fg;
+  }
+  .field:disabled::-webkit-datetime-edit {
+    @apply text-muted;
+  }
+
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-fg;
+  }
+
+  .hide-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .hide-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /*
+   * Dashboard typography.
+   *
+   * The guest app is read at arm's length on a phone, the dashboard at a desk
+   * for a whole shift, so the dashboard runs a step larger. Scoping it to
+   * .admin-ui lets the shared field, label and badge components grow here
+   * without touching the guest screens, where the sizes are already tuned
+   * against the first-load budget.
+   */
+  .admin-ui {
+    @apply text-[15px];
+  }
+  .admin-ui .label {
+    @apply mb-2 text-[14px];
+  }
+  .admin-ui .field {
+    @apply px-3.5 py-2.5 text-[15px];
+  }
+  .admin-ui textarea.field {
+    @apply min-h-[104px];
+  }
+  .admin-ui .btn {
+    @apply text-[15px];
+  }
+  .admin-ui .chip {
+    @apply text-[14px];
+  }
+
+  /*
+   * A slim themed scrollbar for the dashboard's main column. The bar is kept
+   * rather than hidden: it is the only thing telling someone there is more
+   * below, and the default Windows bar is what makes an app look unfinished.
+   */
+  .scrollbar-slim {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--c-border)) transparent;
+  }
+  .scrollbar-slim::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  .scrollbar-slim::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scrollbar-slim::-webkit-scrollbar-thumb {
+    background-color: rgb(var(--c-border));
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background-clip: content-box;
+  }
+  .scrollbar-slim::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(var(--c-muted) / 0.6);
+    background-clip: content-box;
+  }
+
+  .skeleton {
+    @apply relative overflow-hidden bg-surface-2;
+  }
+  .skeleton::after {
+    content: '';
+    @apply absolute inset-0;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgb(var(--c-fg) / 0.06),
+      transparent
+    );
+    animation: shimmer 1.4s infinite;
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

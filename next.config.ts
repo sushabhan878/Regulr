@@ -1,0 +1,73 @@
+import type { NextConfig } from 'next';
+
+/**
+ * Content-Security-Policy.
+ *
+ * `script-src` has to allow inline and eval: Next's App Router emits inline
+ * bootstrap scripts, and a nonce would mean rendering every page dynamically,
+ * which would throw away the caching the guest menu depends on. So this is not
+ * an XSS defence - React's escaping is, and nothing here renders raw HTML.
+ *
+ * What it does buy is worth having and costs nothing:
+ *   - `object-src 'none'` kills plugin and embedded-file vectors outright.
+ *   - `base-uri 'self'` stops an injected <base> rewriting every relative URL.
+ *   - `frame-ancestors 'self'` is the header-level clickjacking rule that
+ *     actually applies in modern browsers (X-Frame-Options is the legacy one).
+ *   - `form-action` means a planted form cannot post the page's fields
+ *     somewhere else.
+ *   - the `img-src` and `connect-src` lists mean a successful injection still
+ *     cannot load or beacon to an arbitrary host.
+ */
+const csp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://res.cloudinary.com https://images.unsplash.com",
+  "font-src 'self' data:",
+  // Cloudinary is the direct-upload target; the file never passes through us.
+  "connect-src 'self' https://api.cloudinary.com",
+  // A website template may embed one Google Maps frame. Without this,
+  // `frame-src` falls back to default-src 'self' and the map is blocked.
+  // Narrow on purpose: the only URL an owner can save is a Google Maps embed
+  // (see lib/validation.ts), and this is the header that makes that stick even
+  // if that check were ever loosened.
+  "frame-src 'self' https://www.google.com https://maps.google.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+  'upgrade-insecure-requests',
+].join('; ');
+
+const securityHeaders = [
+  { key: 'Content-Security-Policy', value: csp },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+  // The dashboard and the guest app share nothing cross-window, so isolate
+  // them from anything that opens them.
+  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+  {
+    key: 'Strict-Transport-Security',
+    value: 'max-age=63072000; includeSubDomains; preload',
+  },
+];
+
+const nextConfig: NextConfig = {
+  outputFileTracingRoot: __dirname,
+  reactStrictMode: true,
+  poweredByHeader: false,
+  images: {
+    formats: ['image/webp'],
+    remotePatterns: [
+      { protocol: 'https', hostname: 'res.cloudinary.com' },
+      { protocol: 'https', hostname: 'images.unsplash.com' },
+    ],
+  },
+  async headers() {
+    return [{ source: '/:path*', headers: securityHeaders }];
+  },
+};
+
+export default nextConfig;

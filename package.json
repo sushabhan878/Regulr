@@ -1,0 +1,69 @@
+{
+  "name": "qr-restaurant-saas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mobile-first QR menu, ordering and customer-retention SaaS for restaurants.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "tsx scripts/start.ts",
+    "serve": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx db/migrate.ts",
+    "db:push": "drizzle-kit push",
+    "db:studio": "drizzle-kit studio",
+    "db:seed": "tsx db/seed.ts",
+    "db:reset": "tsx db/reset.ts",
+    "doctor": "tsx scripts/doctor.ts",
+    "setup": "npm run db:push && npm run db:seed",
+    "db:owner": "tsx scripts/ensure-owner.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.1",
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/fraunces": "^5.3.1",
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "@neondatabase/serverless": "^0.10.4",
+    "cloudinary": "^2.5.1",
+    "clsx": "^2.1.1",
+    "drizzle-orm": "0.45.4",
+    "jose": "^5.9.6",
+    "next": "15.5.29",
+    "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "sharp": "0.35.5",
+    "tailwind-merge": "^2.6.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.6",
+    "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19.0.7",
+    "@types/react-dom": "^19.0.3",
+    "autoprefixer": "^10.4.20",
+    "dotenv": "^16.4.7",
+    "drizzle-kit": "0.31.11",
+    "eslint": "^9.18.0",
+    "eslint-config-next": "15.5.29",
+    "postcss": "8.5.34",
+    "tailwindcss": "^3.4.17",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "$postcss"
+    },
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.25.12"
+    }
+  }
+}

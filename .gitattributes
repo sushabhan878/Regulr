@@ -1,0 +1,6 @@
+# Keep line endings as LF in the repo and the working copy, whatever core.autocrlf says.
+* text=auto eol=lf
+*.webp binary
+*.png binary
+*.jpg binary
+*.ico binary

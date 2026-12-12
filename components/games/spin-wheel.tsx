@@ -1,0 +1,269 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { useToast } from '@/components/ui/toast';
+import { useCart } from '@/components/customer/cart-provider';
+import { GameShell } from './game-shell';
+
+type Status = {
+  enabled: boolean;
+  canSpin: boolean;
+  cooldownHours?: number;
+  nextSpinAt?: string | null;
+  prizes: { label: string }[];
+};
+
+type Result = {
+  index: number;
+  label: string;
+  offer: { id: string; title: string; code: string | null } | null;
+  nextSpinHours: number;
+};
+
+const WEDGE_FILL = [
+  'rgb(var(--c-accent) / 0.92)',
+  'rgb(var(--c-surface-2))',
+  'rgb(var(--c-accent) / 0.65)',
+  'rgb(var(--c-surface))',
+  'rgb(var(--c-accent) / 0.8)',
+  'rgb(var(--c-surface-2))',
+  'rgb(var(--c-accent) / 0.5)',
+  'rgb(var(--c-surface))',
+];
+
+export default function SpinWheel({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const { setOffer } = useCart();
+
+  const [status, setStatus] = useState<Status | null>(null);
+  const [angle, setAngle] = useState(0);
+  const [spinning, setSpinning] = useState(false);
+  const [result, setResult] = useState<Result | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const turns = useRef(0);
+
+  /**
+   * The timer that reveals the prize once the wheel has stopped turning.
+   *
+   * Held in a ref so it can be cancelled. It runs for over four seconds, which
+   * is long enough for a guest to close the wheel or walk to another tab
+   * first - and when they did, it still fired: a "You won ..." toast appeared
+   * over whatever page they had moved on to, announcing a prize for a spin
+   * they had left behind. The toast provider sits above this component, so
+   * unmounting did not stop it.
+   */
+  const landing = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    fetch('/api/games/spin')
+      .then((r) => r.json())
+      .then(setStatus)
+      .catch(() => setError('Could not load the wheel.'));
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (landing.current) clearTimeout(landing.current);
+    },
+    [],
+  );
+
+  const prizes = status?.prizes ?? [];
+  const segments = prizes.length;
+  const wedge = segments ? 360 / segments : 0;
+
+  async function spin() {
+    if (spinning) return;
+    setSpinning(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/games/spin', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message ?? 'The wheel is resting.');
+        setSpinning(false);
+        return;
+      }
+
+      // Land the pointer (at the top) in the middle of the winning wedge.
+      turns.current += 5;
+      const target =
+        turns.current * 360 - (data.index * wedge + wedge / 2);
+      setAngle(target);
+
+      landing.current = setTimeout(() => {
+        landing.current = null;
+        setResult(data as Result);
+        setSpinning(false);
+        setStatus((s) => (s ? { ...s, canSpin: false } : s));
+        if (data.offer) {
+          toast(`You won: ${data.label}`);
+        }
+      }, 4200);
+    } catch {
+      setError('Network problem. Try again.');
+      setSpinning(false);
+    }
+  }
+
+  function claim() {
+    if (!result?.offer) return;
+    setOffer({
+      id: result.offer.id,
+      code: result.offer.code,
+      title: result.offer.title,
+    });
+    toast('Prize saved to your cart');
+    router.push('/');
+  }
+
+  if (status && !status.enabled) {
+    return (
+      <GameShell title="Spin to Win" onClose={onClose}>
+        <p className="py-10 text-center text-[14px] text-muted">
+          The wheel is switched off right now. Check back another day.
+        </p>
+      </GameShell>
+    );
+  }
+
+  return (
+    <GameShell
+      title="Spin to Win"
+      onClose={onClose}
+      footer={
+        status?.cooldownHours
+          ? `One spin every ${status.cooldownHours} hours, per guest.`
+          : 'One spin per day, per guest.'
+      }
+    >
+      <div className="relative mt-2 w-full max-w-[300px]">
+        {/* Pointer */}
+        <div className="absolute left-1/2 top-0 z-10 -translate-x-1/2 -translate-y-1">
+          <svg width="26" height="20" viewBox="0 0 26 20" aria-hidden="true">
+            <path d="M13 20 2 0h22z" fill="rgb(var(--c-fg))" />
+          </svg>
+        </div>
+
+        <svg
+          viewBox="-110 -110 220 220"
+          className="w-full drop-shadow"
+          style={{
+            transform: `rotate(${angle}deg)`,
+            transition: spinning
+              ? 'transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99)'
+              : undefined,
+          }}
+          role="img"
+          aria-label="Prize wheel"
+        >
+          <circle r="104" fill="rgb(var(--c-border))" />
+          {prizes.map((p, i) => {
+            const a0 = (i * wedge - 90) * (Math.PI / 180);
+            const a1 = ((i + 1) * wedge - 90) * (Math.PI / 180);
+            const r = 100;
+            const x0 = r * Math.cos(a0);
+            const y0 = r * Math.sin(a0);
+            const x1 = r * Math.cos(a1);
+            const y1 = r * Math.sin(a1);
+            const mid = (i * wedge + wedge / 2 - 90) * (Math.PI / 180);
+            const tx = 62 * Math.cos(mid);
+            const ty = 62 * Math.sin(mid);
+            // The label runs along the wedge. Past the half turn that reading
+            // direction points back at the viewer, so flip it to stay upright.
+            const labelDeg = i * wedge + wedge / 2;
+            const upright = labelDeg > 90 && labelDeg < 270 ? labelDeg + 180 : labelDeg;
+            return (
+              <g key={`${p.label}-${i}`}>
+                <path
+                  d={`M0 0 L${x0} ${y0} A${r} ${r} 0 ${wedge > 180 ? 1 : 0} 1 ${x1} ${y1} Z`}
+                  fill={WEDGE_FILL[i % WEDGE_FILL.length]}
+                  stroke="rgb(var(--c-border))"
+                  strokeWidth="1"
+                />
+                <text
+                  x={tx}
+                  y={ty}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  transform={`rotate(${upright} ${tx} ${ty})`}
+                  fontSize="9.5"
+                  fontWeight="700"
+                  fill="rgb(var(--c-fg))"
+                >
+                  {p.label.length > 16 ? `${p.label.slice(0, 15)}…` : p.label}
+                </text>
+              </g>
+            );
+          })}
+          <circle r="16" fill="rgb(var(--c-surface))" stroke="rgb(var(--c-border))" />
+          <circle r="5" fill="rgb(var(--c-accent))" />
+        </svg>
+      </div>
+
+      <div className="mt-5 w-full max-w-[300px]">
+        {result ? (
+          <div className="animate-pop text-center">
+            <p className="text-[13px] uppercase tracking-wide text-muted">
+              {result.offer ? 'You won' : 'Result'}
+            </p>
+            <p className="mt-1 text-xl font-bold">{result.label}</p>
+            {result.offer ? (
+              <>
+                <Button size="lg" className="mt-4" onClick={claim}>
+                  <Icon name="gift" size={17} /> Use it on this order
+                </Button>
+                {result.offer.code && (
+                  <p className="mt-2 text-[12px] text-muted">
+                    Code {result.offer.code} · valid 7 days
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="mt-2 text-[13px] text-muted">
+                Come back in {result.nextSpinHours} hours for another go.
+              </p>
+            )}
+          </div>
+        ) : (
+          <>
+            <Button
+              size="lg"
+              loading={spinning}
+              disabled={!status || !status.canSpin || spinning}
+              onClick={spin}
+            >
+              {spinning
+                ? 'Spinning…'
+                : status?.canSpin
+                  ? 'Spin the wheel'
+                  : 'Already spun today'}
+            </Button>
+            {status && !status.canSpin && status.nextSpinAt && (
+              <p className="mt-2 text-center text-[12.5px] text-muted">
+                Next spin after{' '}
+                {new Date(status.nextSpinAt).toLocaleString('en-IN', {
+                  hour: 'numeric',
+                  minute: '2-digit',
+                  day: 'numeric',
+                  month: 'short',
+                })}
+              </p>
+            )}
+          </>
+        )}
+
+        {error && (
+          <p className="mt-3 flex items-start gap-1.5 rounded-control bg-danger/10 p-3 text-[13px] text-danger">
+            <Icon name="alert" size={15} className="mt-0.5" />
+            {error}
+          </p>
+        )}
+      </div>
+    </GameShell>
+  );
+}
