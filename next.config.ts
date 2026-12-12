@@ -35,7 +35,13 @@ const csp = [
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
-  "frame-ancestors 'self'",
+  // The dashboard's Games page shows the guest app in a phone frame. With one
+  // restaurant both are on one origin; on a platform deployment they are
+  // sibling subdomains (admin-x.example.com framing menu-x.example.com), so
+  // the platform's own subdomains may frame each other - and nothing else.
+  process.env.PLATFORM_DOMAIN
+    ? `frame-ancestors 'self' https://*.${process.env.PLATFORM_DOMAIN.replace(/^\.+/, '')}`
+    : "frame-ancestors 'self'",
   'upgrade-insecure-requests',
 ].join('; ');
 

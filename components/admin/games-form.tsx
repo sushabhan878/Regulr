@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { PhonePreview } from '@/components/admin/phone-preview';
 import { api, ApiError } from '@/lib/admin/client';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -24,9 +25,12 @@ type Prize = { label: string; weight: number; offerId: string | null };
 export function GamesForm({
   initial,
   prizeOffers,
+  previewUrl,
 }: {
   initial: GamesConfig;
   prizeOffers: { id: string; title: string; code: string | null }[];
+  /** The guest app's Games tab, shown live in the phone beside the form. */
+  previewUrl: string;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -44,6 +48,18 @@ export function GamesForm({
         ],
   );
   const [busy, setBusy] = useState(false);
+  const [previewKey, setPreviewKey] = useState(0);
+
+  // What the guest app is showing is the saved config, so say when the form
+  // has moved on from it.
+  const snapshot = JSON.stringify({
+    enabled: [...enabled].sort(),
+    spinOn,
+    cooldown: Number(cooldown),
+    prizes,
+  });
+  const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
+  const dirty = snapshot !== savedSnapshot;
 
   const totalWeight = prizes.reduce((s, p) => s + (Number(p.weight) || 0), 0);
   const prizeWeight = prizes.reduce(
@@ -71,6 +87,8 @@ export function GamesForm({
         },
       });
       toast('Games saved');
+      setSavedSnapshot(snapshot);
+      setPreviewKey((k) => k + 1); // reload the phone with what was just saved
       router.refresh();
     } catch (err) {
       if (err instanceof ApiError) toast(err.message, 'error');
@@ -80,7 +98,8 @@ export function GamesForm({
   }
 
   return (
-    <div className="max-w-3xl space-y-6 p-4 sm:p-6">
+    <div className="p-4 sm:p-6 xl:grid xl:grid-cols-[minmax(0,48rem)_minmax(300px,1fr)] xl:items-start xl:gap-8">
+    <div className="max-w-3xl space-y-6">
       <section className="card p-4">
         <h2 className="text-[14.5px] font-bold uppercase tracking-wide text-muted">
           Games in the Play tab
@@ -292,6 +311,21 @@ export function GamesForm({
       <Button loading={busy} onClick={save}>
         Save games
       </Button>
+    </div>
+
+      {/* Beside the form on wide screens, and kept in view while it scrolls;
+          under it on narrower ones. */}
+      <aside className="mx-auto mt-10 max-w-[440px] xl:sticky xl:top-6 xl:mx-0 xl:mt-0 xl:max-w-none">
+        {dirty && (
+          <p className="mb-3 flex items-center gap-2 rounded-control bg-warning/10 px-3 py-2 text-[13px] font-medium text-warning">
+            <Icon name="info" size={14} />
+            Unsaved changes. Save to see them in the preview.
+          </p>
+        )}
+        <div className="h-[680px] xl:h-[calc(100dvh-8rem)] xl:min-h-[560px]">
+          <PhonePreview src={previewUrl} title="Guest app preview" reloadKey={previewKey} />
+        </div>
+      </aside>
     </div>
   );
 }
