@@ -49,6 +49,23 @@ export default async function RootLayout({
       style={accentOverride(r?.accentColor ?? null)}
       suppressHydrationWarning
     >
+      <head>
+        {/*
+          suppressHydrationWarning below only covers <body> itself, one level
+          deep. Bitdefender's extension also stamps bis_skin_checked onto
+          <div>s throughout the page before React hydrates, and every one of
+          those was reported as a hydration mismatch. This runs while <head>
+          is parsed - before any of React loads - and removes those
+          attributes as they appear. The observer only fires for these two
+          attribute names, so it costs nothing on a browser without the
+          extension.
+        */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){var a=['bis_skin_checked','bis_register'];new MutationObserver(function(m){for(var i=0;i<m.length;i++){var t=m[i].target,n=m[i].attributeName;if(t.hasAttribute&&t.hasAttribute(n))t.removeAttribute(n)}}).observe(document.documentElement,{attributes:true,subtree:true,attributeFilter:a})})();`,
+          }}
+        />
+      </head>
       {/*
         Security suites and similar extensions stamp their own attributes onto
         <body> before React hydrates (Bitdefender writes bis_register and
