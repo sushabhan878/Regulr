@@ -22,7 +22,8 @@
     "cf:build": "opennextjs-cloudflare build && tsx scripts/cf-strip-env.ts",
     "cf:preview": "npm run cf:build && opennextjs-cloudflare preview",
     "cf:deploy": "npm run cf:build && tsx scripts/cf-deploy.ts",
-    "cf:typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
+    "cf:typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
+    "platform:operator": "tsx scripts/create-operator.ts"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.1",
