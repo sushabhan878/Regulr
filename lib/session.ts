@@ -115,6 +115,24 @@ export const adminCookieOptions = {
   maxAge: ADMIN_TTL_SECONDS,
 };
 
+/* ------------------------------- handoff --------------------------------- */
+
+/**
+ * A one-minute ticket that turns into a dashboard session on the restaurant's
+ * own admin address. The platform console lives on another domain and cannot
+ * set a cookie here, so it sends the browser across with one of these. The
+ * `jti` is spent on first use (see /api/admin/handoff).
+ */
+export type HandoffClaims = { sub: string; restaurantId: string; jti: string };
+
+export const signHandoffToken = (claims: HandoffClaims) =>
+  sign({ ...claims }, 60, 'handoff');
+
+export async function verifyHandoffToken(token?: string): Promise<HandoffClaims | null> {
+  const payload = await verify<HandoffClaims>(token, 'handoff');
+  return payload?.sub && payload.restaurantId && payload.jti ? payload : null;
+}
+
 /* ------------------------------- customer -------------------------------- */
 
 export const signCustomerToken = (s: CustomerSession) =>

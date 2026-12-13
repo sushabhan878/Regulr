@@ -51,10 +51,12 @@ Each command prompts for the value, so it never ends up in your shell history or
 ```powershell
 npx wrangler secret put DATABASE_URL
 npx wrangler secret put SESSION_SECRET
+npx wrangler secret put PLATFORM_API_SECRET
 ```
 
 - `DATABASE_URL`: the Neon pooled URL. The app's config check requires it, and it is the fallback if the Hyperdrive binding is ever missing.
 - `SESSION_SECRET`: a new random value, not the one you use locally.
+- `PLATFORM_API_SECRET`: the same value you give the platform console on Vercel (see `platform-admin/README.md`). Without it the console cannot create or suspend restaurants.
 
 Add these as you need them: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `SMS_PROVIDER_KEY`, `SMS_SENDER_ID`, `SMS_TEMPLATE_ID`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`.
 
@@ -98,7 +100,8 @@ This runs the build on Linux, which avoids the Windows caveat above.
 
 1. Add the domain to Cloudflare (free plan) and switch its nameservers to Cloudflare.
 2. **One restaurant:** Worker → Settings → Domains & Routes → Add custom domain.
-3. **Every restaurant on its own subdomain:** add a proxied DNS record `*` (for example an `AAAA` record pointing at `100::`), uncomment `"routes"` in `wrangler.jsonc`, set `PLATFORM_DOMAIN` in `"vars"`, then deploy again. The free Universal SSL certificate covers `*.your-domain.com`, which is why `HOST_PATTERN="flat"` (`menu-x.your-domain.com`) is the default.
+3. **The platform console:** `admin.your-domain.com` goes to Vercel, not this Worker. Add it as a `CNAME` to Vercel with the proxy off (grey cloud); see `platform-admin/README.md`. Owners sign in at `your-domain.com/admin/login` or their own `admin-<slug>` address.
+4. **Every restaurant on its own subdomain:** add a proxied DNS record `*` (for example an `AAAA` record pointing at `100::`), uncomment `"routes"` in `wrangler.jsonc`, set `PLATFORM_DOMAIN` in `"vars"`, then deploy again. The free Universal SSL certificate covers `*.your-domain.com`, which is why `HOST_PATTERN="flat"` (`menu-x.your-domain.com`) is the default.
 
 ---
 

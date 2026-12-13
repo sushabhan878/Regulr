@@ -36,6 +36,20 @@
       "when": 1796570617988,
       "tag": "0004_dizzy_nextwave",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797160267159,
+      "tag": "0005_platform_console",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797161499208,
+      "tag": "0006_signups",
+      "breakpoints": true
     }
   ]
 }

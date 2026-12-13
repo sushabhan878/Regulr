@@ -6,6 +6,24 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 3000
+    },
+    {
+      "name": "dev-platform-test",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--env-file=.env.platform-test.local",
+        "node_modules/next/dist/bin/next",
+        "dev",
+        "-p",
+        "3100"
+      ],
+      "port": 3100
+    },
+    {
+      "name": "platform-admin",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "platform-admin", "run", "dev"],
+      "port": 3200
     }
   ]
 }

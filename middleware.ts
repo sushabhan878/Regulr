@@ -71,19 +71,46 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  // The bare platform domain serves no restaurant, so send it to the portal
-  // where someone can sign in.
-  if (host.kind === 'platform' && pathname === '/') {
-    return redirectTo(req, '/admin/login');
+  /* ---------------------------- landing page ---------------------------- */
+
+  // The bare platform domain is the marketing side: the landing page and the
+  // Get started form. Its pages live under /landing for the same reason the
+  // website lives under /site - the guest app owns `/` - and are rewritten
+  // there, so visitors see yourdomain.com and yourdomain.com/signup.
+  if (host.kind === 'platform') {
+    const target = LANDING_PATHS[pathname];
+    if (target) {
+      const url = req.nextUrl.clone();
+      url.pathname = target;
+      return NextResponse.rewrite(url, { request: { headers: tenantHeaders(req, host) } });
+    }
+  }
+
+  // /landing itself is internal. It is reachable directly only in local
+  // development and on a deployment with no platform domain yet (the
+  // workers.dev address), where there is no bare domain to show it on.
+  if (pathname === LANDING_ROOT || pathname.startsWith(`${LANDING_ROOT}/`)) {
+    if (host.kind === 'platform' || (platformDomain() && host.kind !== 'local')) {
+      return notFoundHere(req);
+    }
   }
 
   /* ----------------------------- admin guard ---------------------------- */
 
   const isAuthEndpoint =
-    pathname === '/api/admin/login' || pathname === '/api/admin/logout';
+    pathname === '/api/admin/login' ||
+    pathname === '/api/admin/logout' ||
+    // A one-time link is how someone with no password yet gets one.
+    pathname === '/api/admin/set-password' ||
+    // The platform console's one-minute ticket: it carries its own proof.
+    pathname === '/api/admin/handoff';
   const isLoginPage = pathname === '/admin/login';
+  const isSetPasswordPage = pathname === '/admin/set-password';
 
-  if ((isAdminApi && !isAuthEndpoint) || (isAdminPage && !isLoginPage)) {
+  if (
+    (isAdminApi && !isAuthEndpoint) ||
+    (isAdminPage && !isLoginPage && !isSetPasswordPage)
+  ) {
     const session = await verifyAdminToken(req.cookies.get(ADMIN_COOKIE)?.value);
 
     // A session for a different restaurant than this hostname names is not
@@ -229,6 +256,13 @@ function notFoundHere(req: NextRequest) {
   url.search = '';
   return NextResponse.rewrite(url, { status: 404 });
 }
+
+/** Where the landing page's pages live, and the public paths that reach them. */
+const LANDING_ROOT = '/landing';
+const LANDING_PATHS: Record<string, string> = {
+  '/': LANDING_ROOT,
+  '/signup': `${LANDING_ROOT}/signup`,
+};
 
 /** Where the public website's pages actually live. */
 const SITE_ROOT = '/site';

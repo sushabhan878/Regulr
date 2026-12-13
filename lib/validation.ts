@@ -213,6 +213,39 @@ export const websiteSchema = z.object({
   content: siteContentSchema.optional(),
 });
 
+/* --------------------------- platform console ---------------------------- */
+
+export const provisionSchema = z.object({
+  name: z.string().trim().min(2, 'Enter the restaurant name').max(80),
+  slug: z.string().trim().toLowerCase().min(1, 'Choose an address').max(40),
+  ownerName: z.string().trim().min(1, "Enter the owner's name").max(80),
+  ownerEmail: z.string().trim().email("Enter the owner's email").max(200),
+  phone: z.string().trim().max(20).optional(),
+  city: z.string().trim().max(80).optional(),
+  starter: z.boolean().default(true),
+});
+
+/** The landing page's Get started form. */
+export const signupSchema = z.object({
+  restaurantName: z.string().trim().min(2, 'Enter your restaurant’s name').max(80),
+  slug: z.string().trim().toLowerCase().min(1, 'Choose an address').max(40),
+  ownerName: z.string().trim().min(1, 'Enter your name').max(80),
+  email: z.string().trim().email('Enter your email').max(200),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9 ()-]{8,20}$/, 'Enter a phone number we can call'),
+  city: z.string().trim().max(80).optional(),
+  message: z.string().trim().max(1000).optional(),
+  /** A hidden field people never fill in. Bots fill in everything. */
+  website: z.string().max(200).optional(),
+});
+
+export const setPasswordSchema = z.object({
+  token: z.string().min(20).max(200),
+  password: z.string().min(1, 'Choose a password').max(200),
+});
+
 export const resetPasswordSchema = z.object({
   password: z.string().min(1, 'Set a new password'),
 });

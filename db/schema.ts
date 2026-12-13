@@ -606,6 +606,105 @@ export const domains = pgTable(
 );
 
 /* -------------------------------------------------------------------------- */
+/* password_tokens (one-time "set your password" links)                       */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * A link that lets one person choose a password, once.
+ *
+ * Only the sha256 of the token is stored. The plain token exists in the link
+ * and nowhere else, so a copy of this table cannot be turned into working
+ * links. A row is spent by stamping `usedAt` in the same statement that checks
+ * it, so two clicks on the same link cannot both succeed.
+ */
+export const passwordTokens = pgTable(
+  'password_tokens',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull(),
+    /** `setup` for a new owner, `reset` for a forgotten password. */
+    purpose: text('purpose').notNull().default('setup'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    /** Who issued it: a platform admin, or null for the signup flow. */
+    createdBy: uuid('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('password_tokens_hash_key').on(t.tokenHash),
+    index('password_tokens_user_idx').on(t.userId),
+  ],
+);
+
+/* -------------------------------------------------------------------------- */
+/* signups ("Get started" requests from the landing page)                     */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Someone asked for a restaurant. Nothing is created yet: the platform console
+ * turns a request into a restaurant (status `converted`). When a payment
+ * provider is chosen, paying will slot in between the form and that step.
+ *
+ * The address they asked for is not reserved by this row; it is checked again
+ * when the restaurant is actually created.
+ */
+export const signups = pgTable(
+  'signups',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    restaurantName: text('restaurant_name').notNull(),
+    slug: text('slug').notNull(),
+    ownerName: text('owner_name').notNull(),
+    email: text('email').notNull(),
+    phone: text('phone').notNull(),
+    city: text('city'),
+    message: text('message'),
+    /** new | contacted | converted | rejected */
+    status: text('status').notNull().default('new'),
+    restaurantId: uuid('restaurant_id').references(() => restaurants.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps,
+  },
+  (t) => [index('signups_status_idx').on(t.status, t.createdAt)],
+);
+
+/* -------------------------------------------------------------------------- */
+/* audit_log (what was done in the platform console)                          */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Append-only. The actor's email is copied in as well as their id, so the log
+ * still says who did something after that account is deleted.
+ */
+export const auditLog = pgTable(
+  'audit_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    actorEmail: text('actor_email'),
+    /** e.g. restaurant.create, restaurant.suspend, owner.setup_link */
+    action: text('action').notNull(),
+    restaurantId: uuid('restaurant_id').references(() => restaurants.id, {
+      onDelete: 'set null',
+    }),
+    detail: jsonb('detail').$type<Record<string, unknown>>(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('audit_log_created_idx').on(t.createdAt),
+    index('audit_log_restaurant_idx').on(t.restaurantId, t.createdAt),
+  ],
+);
+
+/* -------------------------------------------------------------------------- */
 /* Relations (for drizzle's relational queries)                               */
 /* -------------------------------------------------------------------------- */
 
