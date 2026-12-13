@@ -18,7 +18,11 @@
     "db:reset": "tsx db/reset.ts",
     "doctor": "tsx scripts/doctor.ts",
     "setup": "npm run db:push && npm run db:seed",
-    "db:owner": "tsx scripts/ensure-owner.ts"
+    "db:owner": "tsx scripts/ensure-owner.ts",
+    "cf:build": "opennextjs-cloudflare build && tsx scripts/cf-strip-env.ts",
+    "cf:preview": "npm run cf:build && opennextjs-cloudflare preview",
+    "cf:deploy": "npm run cf:build && opennextjs-cloudflare deploy",
+    "cf:typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.1",
@@ -26,6 +30,7 @@
     "@fontsource-variable/fraunces": "^5.3.1",
     "@fontsource/cormorant-garamond": "^5.3.1",
     "@neondatabase/serverless": "^0.10.4",
+    "@opennextjs/cloudflare": "^1.21.0",
     "cloudinary": "^2.5.1",
     "clsx": "^2.1.1",
     "drizzle-orm": "0.45.4",
@@ -53,7 +58,8 @@
     "postcss": "8.5.34",
     "tailwindcss": "^3.4.17",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.3"
+    "typescript": "^5.7.3",
+    "wrangler": "^4.173.1"
   },
   "engines": {
     "node": ">=20"

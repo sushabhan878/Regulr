@@ -1,0 +1,81 @@
+/**
+ * Cloudflare Workers deployment.
+ *
+ * The Next.js app is compiled into one Worker by OpenNext
+ * (`npm run cf:build`); its static files are served from Workers Static
+ * Assets, which are free and do not count toward the daily request limit.
+ *
+ * Every id marked REPLACE_ME comes from a one-time `wrangler ... create`
+ * command - see CLOUDFLARE.md for the exact steps. Secrets (DATABASE_URL,
+ * SESSION_SECRET, SMS and Cloudinary keys) are NOT in this file: they are set
+ * with `npx wrangler secret put <NAME>`.
+ */
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "qr-restaurant-saas",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+
+  "observability": { "enabled": true },
+
+  "services": [
+    // OpenNext calls back into this same Worker to revalidate cached data.
+    // The service name must match "name" above.
+    { "binding": "WORKER_SELF_REFERENCE", "service": "qr-restaurant-saas" }
+  ],
+
+  // Postgres (Neon) through Hyperdrive: pooled connections close to the
+  // Worker and cached reads. Create it once with
+  //   npx wrangler hyperdrive create qr-restaurant-db --connection-string="<Neon DIRECT url>"
+  // and paste the id it prints. db/index.ts falls back to DATABASE_URL when
+  // this binding is missing.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "REPLACE_ME_HYPERDRIVE_ID"
+    }
+  ],
+
+  // Next's data cache (unstable_cache) is stored in R2.
+  //   npx wrangler r2 bucket create qr-restaurant-saas-cache
+  "r2_buckets": [
+    {
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "qr-restaurant-saas-cache"
+    }
+  ],
+
+  // revalidateTag() needs to remember which tags were invalidated and when;
+  // without this an admin's menu edit would not show until the cache expired.
+  //   npx wrangler d1 create qr-restaurant-saas-tags
+  "d1_databases": [
+    {
+      "binding": "NEXT_TAG_CACHE_D1",
+      "database_name": "qr-restaurant-saas-tags",
+      "database_id": "REPLACE_ME_D1_DATABASE_ID"
+    }
+  ],
+
+  // Non-secret settings. Secrets go through `wrangler secret put`.
+  // Set SMS_PROVIDER (fast2sms | msg91 | twilio) here before going live:
+  // "console" only prints codes to the log, which no guest can read.
+  "vars": {
+    "SMS_PROVIDER": "console",
+    "HOST_PATTERN": "flat",
+    "APP_TIMEZONE": "Asia/Kolkata"
+  }
+
+  // Serving every restaurant on its own subdomain (PLATFORM_DOMAIN set):
+  // add the domain to Cloudflare, add a proxied wildcard DNS record
+  // (*.example.com), then uncomment this. Remember the comma after "vars".
+  // "routes": [
+  //   { "pattern": "*.example.com/*", "zone_name": "example.com" },
+  //   { "pattern": "example.com/*", "zone_name": "example.com" }
+  // ]
+}

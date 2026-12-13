@@ -14,3 +14,10 @@ coverage
 
 # Claude Code personal settings
 .claude/settings.local.json
+
+# Cloudflare / OpenNext
+.open-next
+.wrangler
+.dev.vars
+.dev.vars.*
+.env.production
