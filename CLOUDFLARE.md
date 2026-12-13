@@ -70,7 +70,9 @@ Next.js writes `NEXT_PUBLIC_APP_URL` into the code at build time. Create `.env.p
 NEXT_PUBLIC_APP_URL="https://your-domain.com"
 ```
 
-Without it, QR codes printed from a single-restaurant deployment would point at `http://localhost:3000`.
+Without it, a single-restaurant deployment answers **404 on every page**: it only serves the menu on this hostname, so another domain pointed at the Worker cannot show your menu. QR codes would also point at `http://localhost:3000`. If you change the address (a custom domain, say), update this file and deploy again.
+
+The first time you deploy, your account also needs a workers.dev subdomain: Workers & Pages → Account details → Subdomain → Set up.
 
 ## 5. Deploy
 
@@ -78,14 +80,16 @@ Without it, QR codes printed from a single-restaurant deployment would point at 
 npm run cf:deploy
 ```
 
-This builds, strips local secrets, fills the R2/D1 cache and uploads the Worker. The first deploy prints a `*.workers.dev` address.
+This builds, strips local secrets, makes sure the D1 cache-tag table exists and uploads the Worker. It prints the `*.workers.dev` address at the end.
+
+`scripts/cf-deploy.ts` is used instead of `opennextjs-cloudflare deploy`. That command first pre-fills the R2 cache through a temporary proxy Worker, and from Windows every one of those uploads timed out. The pre-fill is optional, because the cache fills itself as guests visit.
 
 ## 6. Optional: deploy on every push (Workers Builds)
 
 Cloudflare dashboard → Workers & Pages → `qr-restaurant-saas` → Settings → Builds → connect the GitHub repo.
 
 - Build command: `npx opennextjs-cloudflare build && npx tsx scripts/cf-strip-env.ts`
-- Deploy command: `npx opennextjs-cloudflare deploy`
+- Deploy command: `npx tsx scripts/cf-deploy.ts`
 - Add `NEXT_PUBLIC_APP_URL` under the build's environment variables.
 
 This runs the build on Linux, which avoids the Windows caveat above.

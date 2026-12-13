@@ -5,8 +5,8 @@
  * (`npm run cf:build`); its static files are served from Workers Static
  * Assets, which are free and do not count toward the daily request limit.
  *
- * Every id marked REPLACE_ME comes from a one-time `wrangler ... create`
- * command - see CLOUDFLARE.md for the exact steps. Secrets (DATABASE_URL,
+ * The Hyperdrive and D1 ids below came from one-time `wrangler ... create`
+ * commands - see CLOUDFLARE.md for the exact steps. Secrets (DATABASE_URL,
  * SESSION_SECRET, SMS and Cloudinary keys) are NOT in this file: they are set
  * with `npx wrangler secret put <NAME>`.
  */
@@ -24,6 +24,12 @@
 
   "observability": { "enabled": true },
 
+  // Served at https://qr-restaurant-saas.<account>.workers.dev. Per-version
+  // preview URLs are off: in single-restaurant mode the app only answers on
+  // NEXT_PUBLIC_APP_URL's hostname, so they would only ever show a 404.
+  "workers_dev": true,
+  "preview_urls": false,
+
   "services": [
     // OpenNext calls back into this same Worker to revalidate cached data.
     // The service name must match "name" above.
@@ -38,7 +44,12 @@
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      "id": "REPLACE_ME_HYPERDRIVE_ID"
+      "id": "4daa4fa66e8d4060a19f6bd92997a0c4",
+      // Only for local emulation, never used in production. `opennextjs-cloudflare
+      // deploy` starts a local emulator to read the config and refuses to run
+      // without one. For a real local preview, override it with the
+      // CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE env var.
+      "localConnectionString": "postgresql://postgres:postgres@localhost:5432/postgres"
     }
   ],
 
@@ -58,7 +69,7 @@
     {
       "binding": "NEXT_TAG_CACHE_D1",
       "database_name": "qr-restaurant-saas-tags",
-      "database_id": "REPLACE_ME_D1_DATABASE_ID"
+      "database_id": "f6a082b1-6e23-41c0-8de9-df18c293796c"
     }
   ],
 
