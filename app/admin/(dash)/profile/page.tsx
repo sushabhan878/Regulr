@@ -18,17 +18,36 @@ export default async function ProfileAdminPage() {
         title="Profile"
         subtitle="Your account, the team, your web addresses, your website and the restaurant's details"
       />
-      {/* Your own login first: the restaurant settings below belong to the
-          business, these belong to the person signed in. */}
-      <div className="max-w-3xl space-y-6 p-4 pb-0 sm:p-6 sm:pb-0">
+      {/*
+        One grid for the whole page, two columns on wide screens so the
+        dashboard uses its width instead of a narrow strip down the left.
+        The cards render their sections straight into it:
+          Your account | Team
+          Web addresses (full width - three addresses side by side)
+          Website      (full width - three choices side by side)
+          Restaurant   | Opening hours
+          Billing      | Links
+        Your own login comes first: it belongs to the person signed in, the
+        rest to the business.
+      */}
+      <div className="grid max-w-[1600px] gap-6 p-4 sm:p-6 xl:grid-cols-2">
         <AccountCard accountName={session.name ?? null} />
-        <DomainsCard />
-        {urls && <WebsiteCard current={{
-          mode: restaurant.websiteMode,
-          url: restaurant.websiteUrl ?? restaurant.social?.website ?? '',
-        }} siteUrl={urls.site} />}
+        <div className="min-w-0 xl:col-span-2">
+          <DomainsCard />
+        </div>
+        {urls && (
+          <div className="min-w-0 xl:col-span-2">
+            <WebsiteCard
+              current={{
+                mode: restaurant.websiteMode,
+                url: restaurant.websiteUrl ?? restaurant.social?.website ?? '',
+              }}
+              siteUrl={urls.site}
+            />
+          </div>
+        )}
+        <ProfileForm restaurant={restaurant} />
       </div>
-      <ProfileForm restaurant={restaurant} />
     </>
   );
 }

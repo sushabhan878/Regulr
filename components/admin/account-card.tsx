@@ -141,7 +141,15 @@ export function AccountCard({ accountName }: { accountName?: string | null }) {
 
   return (
     <>
-      <section id="account" className="card scroll-mt-6 space-y-4 p-4">
+      <section
+        id="account"
+        className={cn(
+          'card min-w-0 scroll-mt-6 space-y-4 p-4',
+          // Only owners see the Team card beside this one; for everyone else
+          // there is nothing to share the row with.
+          account && account.role !== 'owner' && 'xl:col-span-2',
+        )}
+      >
         <header className="flex items-start gap-2.5">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent">
             <Icon name="user" size={17} />
@@ -196,7 +204,7 @@ export function AccountCard({ accountName }: { accountName?: string | null }) {
 
       {/* The team. Owners only: a manager cannot grant access. */}
       {account?.role === 'owner' && (
-        <section className="card space-y-4 p-4">
+        <section className="card min-w-0 space-y-4 p-4">
           <header className="flex items-start gap-2.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent">
               <Icon name="users" size={17} />

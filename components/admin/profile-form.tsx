@@ -81,8 +81,10 @@ export function ProfileForm({ restaurant }: { restaurant: Restaurant }) {
   }
 
   return (
-    <div className="max-w-3xl space-y-6 p-4 sm:p-6">
-      <section className="card space-y-4 p-4">
+    // A fragment: these sections are laid straight into the Profile page's
+    // grid, two to a row on wide screens.
+    <>
+      <section className="card min-w-0 space-y-4 p-4">
         <h2 className="text-[14.5px] font-bold uppercase tracking-wide text-muted">
           Restaurant
         </h2>
@@ -127,7 +129,63 @@ export function ProfileForm({ restaurant }: { restaurant: Restaurant }) {
         />
       </section>
 
-      <section className="card space-y-4 p-4">
+      <section className="card min-w-0 p-4">
+        <h2 className="mb-3 text-[14.5px] font-bold uppercase tracking-wide text-muted">
+          Opening hours
+        </h2>
+        <ul className="space-y-1.5">
+          {DAYS.map((day) => {
+            const value = hours[day.key];
+            return (
+              <li
+                key={day.key}
+                // From tablet width a grid, so the two time fields share the
+                // width that is left and a day stays on one line even in the
+                // half-width column on a laptop; on a phone it wraps instead.
+                className="flex flex-wrap items-center gap-2 rounded-control border border-border px-3 py-2 sm:grid sm:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)_auto] sm:gap-1.5"
+              >
+                {/* Short day names only in that half-width column (xl to
+                    2xl), where "Wednesday" would squeeze the times. */}
+                <span
+                  className="w-[86px] text-[14.5px] font-medium xl:w-9 2xl:w-[86px]"
+                  title={day.label}
+                >
+                  <span className="xl:hidden 2xl:inline">{day.label}</span>
+                  <span className="hidden xl:inline 2xl:hidden" aria-hidden="true">
+                    {day.label.slice(0, 3)}
+                  </span>
+                </span>
+                <input
+                  type="time"
+                  aria-label={`${day.label} opening time`}
+                  value={value.open}
+                  disabled={value.closed}
+                  onChange={(e) => setDay(day.key, { open: e.target.value })}
+                  className="field w-[118px] px-2.5 py-1.5 text-[14.5px] disabled:opacity-40 sm:w-auto sm:min-w-0"
+                />
+                <span className="text-muted">to</span>
+                <input
+                  type="time"
+                  aria-label={`${day.label} closing time`}
+                  value={value.close}
+                  disabled={value.closed}
+                  onChange={(e) => setDay(day.key, { close: e.target.value })}
+                  className="field w-[118px] px-2.5 py-1.5 text-[14.5px] disabled:opacity-40 sm:w-auto sm:min-w-0"
+                />
+                <div className="ml-auto sm:ml-0 sm:justify-self-end">
+                  <Toggle
+                    label="Closed"
+                    checked={value.closed}
+                    onChange={(v) => setDay(day.key, { closed: v })}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <section className="card min-w-0 space-y-4 p-4">
         <h2 className="text-[14.5px] font-bold uppercase tracking-wide text-muted">
           Billing
         </h2>
@@ -161,52 +219,7 @@ export function ProfileForm({ restaurant }: { restaurant: Restaurant }) {
         </p>
       </section>
 
-      <section className="card p-4">
-        <h2 className="mb-3 text-[14.5px] font-bold uppercase tracking-wide text-muted">
-          Opening hours
-        </h2>
-        <ul className="space-y-1.5">
-          {DAYS.map((day) => {
-            const value = hours[day.key];
-            return (
-              <li
-                key={day.key}
-                className="flex flex-wrap items-center gap-2 rounded-control border border-border px-3 py-2"
-              >
-                <span className="w-[86px] text-[14.5px] font-medium">
-                  {day.label}
-                </span>
-                <input
-                  type="time"
-                  aria-label={`${day.label} opening time`}
-                  value={value.open}
-                  disabled={value.closed}
-                  onChange={(e) => setDay(day.key, { open: e.target.value })}
-                  className="field w-[118px] py-1.5 text-[14.5px] disabled:opacity-40"
-                />
-                <span className="text-muted">to</span>
-                <input
-                  type="time"
-                  aria-label={`${day.label} closing time`}
-                  value={value.close}
-                  disabled={value.closed}
-                  onChange={(e) => setDay(day.key, { close: e.target.value })}
-                  className="field w-[118px] py-1.5 text-[14.5px] disabled:opacity-40"
-                />
-                <div className="ml-auto">
-                  <Toggle
-                    label="Closed"
-                    checked={value.closed}
-                    onChange={(v) => setDay(day.key, { closed: v })}
-                  />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      <section className="card p-4">
+      <section className="card min-w-0 p-4">
         <h2 className="mb-3 text-[14.5px] font-bold uppercase tracking-wide text-muted">
           Links
         </h2>
@@ -223,9 +236,11 @@ export function ProfileForm({ restaurant }: { restaurant: Restaurant }) {
         </div>
       </section>
 
-      <Button loading={busy} onClick={save}>
-        Save profile
-      </Button>
-    </div>
+      <div className="xl:col-span-2">
+        <Button loading={busy} onClick={save}>
+          Save profile
+        </Button>
+      </div>
+    </>
   );
 }
