@@ -30,16 +30,25 @@ const RESERVED = new Set([
 
 /** Turn a restaurant name into a suggested address. */
 export function suggestSlug(name: string): string {
-  return name
+  const full = name
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/&/g, ' and ')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .replace(/-{2,}/g, '-')
-    .slice(0, SLUG_MAX)
-    .replace(/-+$/, '');
+    .replace(/-{2,}/g, '-');
+  return fitSlug(full, SLUG_MAX);
+}
+
+/**
+ * Shorten an address to `max` characters, at a word boundary when there is
+ * one: `old-delhi`, not `old-de`.
+ */
+export function fitSlug(slug: string, max: number): string {
+  if (slug.length <= max) return slug;
+  const cut = slug.lastIndexOf('-', max);
+  return (cut >= SLUG_MIN ? slug.slice(0, cut) : slug.slice(0, max)).replace(/-+$/, '');
 }
 
 /** The rule check alone, no database. Null when the shape is fine. */

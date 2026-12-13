@@ -228,7 +228,6 @@ export const provisionSchema = z.object({
 /** The landing page's Get started form. */
 export const signupSchema = z.object({
   restaurantName: z.string().trim().min(2, 'Enter your restaurant’s name').max(80),
-  slug: z.string().trim().toLowerCase().min(1, 'Choose an address').max(40),
   ownerName: z.string().trim().min(1, 'Enter your name').max(80),
   email: z.string().trim().email('Enter your email').max(200),
   phone: z

@@ -1,8 +1,8 @@
 import { db } from '@/db';
 import { signups } from '@/db/schema';
-import { badRequest, fail, handler, ok, parseBody, tooMany } from '@/lib/api';
+import { fail, handler, ok, parseBody, tooMany } from '@/lib/api';
 import { normalizeEmail } from '@/lib/data/accounts';
-import { checkSlug } from '@/lib/platform/slug';
+import { assignSlug } from '@/lib/platform/slug';
 import { landingAllowedHere } from '@/lib/platform/landing';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
 import { signupSchema } from '@/lib/validation';
@@ -11,7 +11,8 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Save a Get started request. Nothing is created: the platform console turns
- * it into a restaurant. When a payment provider is chosen, paying happens
+ * it into a restaurant. The web address is picked here from the name, not by
+ * the restaurant (see assignSlug). When a payment provider is chosen, paying happens
  * between this and that.
  */
 export const POST = handler(async (req: Request) => {
@@ -27,12 +28,9 @@ export const POST = handler(async (req: Request) => {
   // a bot learns nothing.
   if (data.website) return ok({ status: 'received' });
 
-  const slug = await checkSlug(data.slug);
-  if (!slug.available) return badRequest(slug.reason, { slug: slug.reason });
-
   await db.insert(signups).values({
     restaurantName: data.restaurantName,
-    slug: slug.slug,
+    slug: await assignSlug(data.restaurantName, data.city),
     ownerName: data.ownerName,
     email: normalizeEmail(data.email),
     phone: data.phone,

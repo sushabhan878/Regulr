@@ -89,7 +89,7 @@ export function Signups({ rows, domain }: { rows: SignupRow[]; domain: string | 
                     <span className="text-[13px] text-muted">{timeAgo(r.createdAt)}</span>
                   </div>
                   <p className="mt-0.5 text-[13.5px] text-muted">
-                    wants <b className="font-mono text-ink">{r.slug}</b>
+                    address <b className="font-mono text-ink">{r.slug}</b>
                     {r.city ? ` · ${r.city}` : ''}
                   </p>
                   <p className="mt-1.5 text-[14px]">

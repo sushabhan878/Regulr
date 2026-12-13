@@ -1,14 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { slugProblem, suggestSlug } from '@/lib/platform/slug-rules';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input, Textarea } from '@/components/ui/field';
 import { Icon } from '@/components/ui/icon';
 
 const EMPTY = {
   restaurantName: '',
-  slug: '',
   ownerName: '',
   email: '',
   phone: '',
@@ -17,47 +15,16 @@ const EMPTY = {
   website: '',
 };
 
-type SlugState = { kind: 'idle' } | { kind: 'checking' } | { kind: 'free' } | { kind: 'bad'; reason: string };
-
-export function SignupForm({ addressPreview }: { addressPreview: string | null }) {
+export function SignupForm() {
   const [form, setForm] = useState(EMPTY);
-  const [slugTouched, setSlugTouched] = useState(false);
-  const [slugState, setSlugState] = useState<SlugState>({ kind: 'idle' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
-  const seq = useRef(0);
-
-  useEffect(() => {
-    const slug = form.slug;
-    if (!slug) return setSlugState({ kind: 'idle' });
-    const problem = slugProblem(slug);
-    if (problem) return setSlugState({ kind: 'bad', reason: problem });
-    setSlugState({ kind: 'checking' });
-    const mine = ++seq.current;
-    const t = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/signup/check?slug=${encodeURIComponent(slug)}`, { cache: 'no-store' });
-        const body = (await res.json()) as { data?: { available: boolean; reason?: string } };
-        if (mine !== seq.current || !body.data) return;
-        setSlugState(body.data.available ? { kind: 'free' } : { kind: 'bad', reason: body.data.reason ?? 'Not available.' });
-      } catch {
-        if (mine === seq.current) setSlugState({ kind: 'idle' });
-      }
-    }, 350);
-    return () => clearTimeout(t);
-  }, [form.slug]);
 
   const set =
     (key: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       const value = e.target.value;
-      setForm((f) => {
-        const next = { ...f, [key]: value };
-        if (key === 'restaurantName' && !slugTouched) next.slug = suggestSlug(value);
-        if (key === 'slug') next.slug = value.toLowerCase().replace(/[^a-z0-9-]/g, '');
-        return next;
-      });
-      if (key === 'slug') setSlugTouched(true);
+      setForm((f) => ({ ...f, [key]: value }));
     };
 
   async function submit() {
@@ -94,14 +61,6 @@ export function SignupForm({ addressPreview }: { addressPreview: string | null }
     );
   }
 
-  const preview = addressPreview && form.slug ? addressPreview.replace('your-address', form.slug) : null;
-  const slugHint =
-    slugState.kind === 'checking'
-      ? 'Checking…'
-      : slugState.kind === 'free'
-        ? `Available${preview ? `: ${preview}` : ''}. It is printed on your QR codes, so pick one you will keep.`
-        : 'Your menu’s web address. It is printed on your QR codes, so pick one you will keep.';
-
   return (
     <form
       className="card space-y-4 p-6"
@@ -111,17 +70,6 @@ export function SignupForm({ addressPreview }: { addressPreview: string | null }
       }}
     >
       <Input label="Restaurant name" required value={form.restaurantName} onChange={set('restaurantName')} error={errors.restaurantName} />
-      <Input
-        label="Web address"
-        required
-        value={form.slug}
-        onChange={set('slug')}
-        error={slugState.kind === 'bad' ? slugState.reason : errors.slug}
-        hint={slugHint}
-        spellCheck={false}
-        autoCapitalize="none"
-        placeholder="spice-route"
-      />
       <div className="grid gap-4 sm:grid-cols-2">
         <Input label="Your name" required value={form.ownerName} onChange={set('ownerName')} error={errors.ownerName} autoComplete="name" />
         <Input label="City" value={form.city} onChange={set('city')} error={errors.city} />
@@ -152,7 +100,7 @@ export function SignupForm({ addressPreview }: { addressPreview: string | null }
           <Icon name="alert" size={15} className="mt-0.5" /> {errors.form}
         </p>
       )}
-      <Button type="submit" size="lg" loading={busy} disabled={slugState.kind === 'bad' || slugState.kind === 'checking'}>
+      <Button type="submit" size="lg" loading={busy}>
         Get started
       </Button>
       <p className="text-center text-[13px] text-muted">We only use these details to set up your account and contact you about it.</p>

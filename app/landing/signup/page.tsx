@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { SignupForm } from '@/components/landing/signup-form';
 import { brand } from '@/lib/brand';
-import { platformDomain, platformHost } from '@/lib/hostnames';
 
 export const metadata: Metadata = { title: { absolute: `Get started · ${brand.name}` } };
 
@@ -24,7 +23,7 @@ export default function SignupPage() {
           )}
         </ul>
       </div>
-      <SignupForm addressPreview={platformDomain() ? platformHost('your-address', 'menu') : null} />
+      <SignupForm />
     </main>
   );
 }
