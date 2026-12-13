@@ -1,7 +1,14 @@
 node_modules
 .next
-.env
-.env*.local
+out
 *.tsbuildinfo
 next-env.d.ts
+
+# Secrets: every env file except a documented example
+.env
+.env.*
+!.env.example
+
 .vercel
+*.log
+.DS_Store

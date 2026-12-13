@@ -31,7 +31,7 @@ export function LoginForm() {
       }}
     >
       <span className="flex h-11 w-11 items-center justify-center rounded-control bg-accent font-bold text-white">PC</span>
-      <h1 className="mt-4 text-xl font-bold">Platform console</h1>
+      <h1 className="mt-4 text-xl font-bold">Regulr console</h1>
       <p className="mt-1 text-[14.5px] text-muted">For platform administrators only.</p>
       <div className="mt-5 space-y-3.5">
         <Input label="Email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />

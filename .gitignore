@@ -1,23 +1,44 @@
+# Dependencies
 node_modules
+
+# Builds
 .next
 out
 build
-.env
-.env.local
-.env*.local
+coverage
 *.tsbuildinfo
 next-env.d.ts
-.DS_Store
-.vercel
-drizzle/meta/_journal.json.bak
-coverage
 
-# Claude Code personal settings
-.claude/settings.local.json
+# Secrets and local settings: every env file except the documented example
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
 
 # Cloudflare / OpenNext
 .open-next
 .wrangler
-.dev.vars
-.dev.vars.*
-.env.production
+
+# Vercel
+.vercel
+
+# Claude Code personal settings
+.claude/settings.local.json
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editors and OS
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea
+.vscode/*
+!.vscode/extensions.json
+
+# Stray files
+drizzle/meta/_journal.json.bak

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: { default: 'Platform console', template: '%s · Platform console' },
+  title: { default: 'Regulr console', template: '%s · Regulr console' },
   robots: { index: false, follow: false },
 };
 
