@@ -59,6 +59,17 @@ export async function middleware(req: NextRequest) {
     return notFoundHere(req);
   }
 
+  // No shared sign-in. Owners sign in on their own restaurant's admin address
+  // (admin-<slug>.<domain>); set-password links and the console's Open
+  // dashboard already go there. So the bare domain is the landing page only,
+  // and admin.<domain> belongs to the platform console on Vercel: until its
+  // DNS record points there, the wildcard sends it here, and it gets a 404.
+  // Local development (no platform domain) keeps /admin on one origin.
+  if (platformDomain()) {
+    if (host.kind === 'portal' && !isAlwaysAllowed(pathname)) return notFoundHere(req);
+    if (host.kind === 'platform' && (isAdminPage || isAdminApi)) return notFoundHere(req);
+  }
+
   // On an admin hostname the guest app does not exist either, and `/` is the
   // dashboard rather than a menu.
   if (

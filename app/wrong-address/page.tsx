@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { Icon } from '@/components/ui/icon';
-import { platformHost, portalHost, readHost } from '@/lib/hostnames';
+import { platformHost, readHost } from '@/lib/hostnames';
 import { SURFACE_HEADER } from '@/lib/tenant-headers';
 
 export const metadata: Metadata = { title: 'Wrong address', robots: { index: false } };
@@ -21,12 +21,8 @@ export default async function WrongAddressPage() {
   const host = readHost(h.get('host'));
   const wanted = h.get(SURFACE_HEADER) === 'admin' ? 'menu' : 'admin';
 
-  const suggestion =
-    host.kind === 'tenant'
-      ? platformHost(host.slug, wanted)
-      : wanted === 'admin'
-        ? portalHost()
-        : null;
+  // Only a restaurant's own addresses: there is no shared sign-in to point to.
+  const suggestion = host.kind === 'tenant' ? platformHost(host.slug, wanted) : null;
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-app flex-col items-center justify-center gap-4 px-6 text-center">

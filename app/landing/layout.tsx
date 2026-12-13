@@ -47,9 +47,6 @@ export default async function LandingLayout({ children }: { children: React.Reac
             <a href={faq} className="hover:text-fg">FAQ</a>
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <Link href="/admin/login" className="rounded-control px-3 py-2 text-[14.5px] font-semibold text-muted hover:text-fg">
-              Sign in
-            </Link>
             <Link
               href={signup}
               className="rounded-control bg-accent px-4 py-2 text-[14.5px] font-semibold text-accent-fg shadow-glow"
@@ -72,7 +69,6 @@ export default async function LandingLayout({ children }: { children: React.Reac
                 {brand.contactEmail}
               </a>
             )}
-            <Link href="/admin/login" className="hover:text-fg">Owner sign in</Link>
             <Link href={signup} className="hover:text-fg">Get started</Link>
           </div>
         </div>

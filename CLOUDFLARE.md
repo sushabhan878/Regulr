@@ -100,7 +100,7 @@ This runs the build on Linux, which avoids the Windows caveat above.
 
 1. Add the domain to Cloudflare (free plan) and switch its nameservers to Cloudflare.
 2. **One restaurant:** Worker → Settings → Domains & Routes → Add custom domain.
-3. **The platform console:** `admin.your-domain.com` goes to Vercel, not this Worker. Add it as a `CNAME` to Vercel with the proxy off (grey cloud); see `platform-admin/README.md`. Owners sign in at `your-domain.com/admin/login` or their own `admin-<slug>` address.
+3. **The platform console:** `admin.your-domain.com` goes to Vercel, not this Worker. Add it as a `CNAME` to Vercel with the proxy off (grey cloud); see `platform-admin/README.md`. Owners sign in only at their own `admin-<slug>` address; there is no shared sign-in.
 4. **Every restaurant on its own subdomain:** add a proxied DNS record `*` (for example an `AAAA` record pointing at `100::`), uncomment `"routes"` in `wrangler.jsonc`, set `PLATFORM_DOMAIN` in `"vars"`, then deploy again. The free Universal SSL certificate covers `*.your-domain.com`, which is why `HOST_PATTERN="flat"` (`menu-x.your-domain.com`) is the default.
 
 ---

@@ -79,14 +79,18 @@
   "vars": {
     "SMS_PROVIDER": "console",
     "HOST_PATTERN": "flat",
-    "APP_TIMEZONE": "Asia/Kolkata"
-  }
+    "APP_TIMEZONE": "Asia/Kolkata",
+    "PLATFORM_DOMAIN": "regulr.studio",
+    // The restaurant the landing page's "See a live demo" button opens.
+    "DEMO_RESTAURANT_SLUG": "spice-route-kitchen"
+  },
 
-  // Serving every restaurant on its own subdomain (PLATFORM_DOMAIN set):
-  // add the domain to Cloudflare, add a proxied wildcard DNS record
-  // (*.example.com), then uncomment this. Remember the comma after "vars".
-  // "routes": [
-  //   { "pattern": "*.example.com/*", "zone_name": "example.com" },
-  //   { "pattern": "example.com/*", "zone_name": "example.com" }
-  // ]
+  // Every restaurant on its own subdomain of PLATFORM_DOMAIN. Needs proxied
+  // DNS records for the bare domain and the wildcard (both AAAA 100::).
+  // admin.regulr.studio will be a DNS-only CNAME to Vercel (the platform
+  // console); a named record wins over the wildcard, so it never reaches here.
+  "routes": [
+    { "pattern": "*.regulr.studio/*", "zone_name": "regulr.studio" },
+    { "pattern": "regulr.studio/*", "zone_name": "regulr.studio" }
+  ]
 }

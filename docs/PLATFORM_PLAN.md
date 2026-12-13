@@ -6,9 +6,8 @@ deployables, one database:
 | Address | What | Where it runs |
 |---|---|---|
 | `yourdomain.com` | Landing page, `/signup` request form | Restaurant app, Cloudflare Worker |
-| `yourdomain.com/admin/login` | Shared owner sign-in, picks the restaurant | Restaurant app |
 | `menu-<slug>.yourdomain.com` | A restaurant's guest menu | Restaurant app |
-| `admin-<slug>.yourdomain.com` | A restaurant's dashboard | Restaurant app |
+| `admin-<slug>.yourdomain.com` | A restaurant's dashboard; its owners sign in here (no shared sign-in) | Restaurant app |
 | `admin.yourdomain.com` | **Platform console**: all restaurants, signups, activity | `platform-admin/`, Vercel |
 
 **Payments are out of scope until you choose a provider.** The landing page
