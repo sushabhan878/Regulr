@@ -17,7 +17,7 @@ const FEATURES: { icon: IconName; title: string; body: string }[] = [
   {
     icon: 'users',
     title: 'Customers you can reach again',
-    body: 'Every order comes with a name, a birthday and a mobile number verified by OTP. Export the list any time.',
+    body: 'Every order comes with a name, a birthday, a mobile number and an email verified with a one-time code. Export the list any time.',
   },
   {
     icon: 'tag',
@@ -37,8 +37,8 @@ const FEATURES: { icon: IconName; title: string; body: string }[] = [
 ];
 
 const STEPS = [
-  { title: 'Tell us about your restaurant', body: 'Name, the address you want, and how to reach you. Two minutes.' },
-  { title: 'Get your dashboard', body: 'We set it up with a starter menu and tables, and send you a link to set your password.' },
+  { title: 'Tell us about your restaurant', body: 'Your restaurant’s name and how to reach you. Two minutes.' },
+  { title: 'Get your dashboard', body: 'It is ready straight away, and your login details arrive by email.' },
   { title: 'Print your QR codes', body: 'Add your dishes and photos, print the codes from the dashboard, and take your first order.' },
 ];
 

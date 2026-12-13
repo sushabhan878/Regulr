@@ -341,7 +341,11 @@ const customersResource: ResourceDef = {
     const conditions = [eq(customers.restaurantId, restaurantId)];
     if (q) {
       conditions.push(
-        or(ilike(customers.name, `%${q}%`), ilike(customers.mobile, `%${q}%`))!,
+        or(
+          ilike(customers.name, `%${q}%`),
+          ilike(customers.mobile, `%${q}%`),
+          ilike(customers.email, `%${q}%`),
+        )!,
       );
     }
     if (birthdayMonth) {

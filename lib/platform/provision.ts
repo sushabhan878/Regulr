@@ -1,8 +1,8 @@
 /**
  * Setting up a new restaurant: the one step every way in shares.
  *
- * The platform console calls it for a deal done offline. In Phase 3 the
- * payment webhook calls it for a self-signup. Either way the restaurant, its
+ * The platform console calls it for a deal done offline, and the landing
+ * page's signup form calls it for a self-signup. Either way the restaurant, its
  * owner's account, the owner role, a starter menu and a set of tables are
  * written in ONE transaction: they all exist afterwards or none of them do,
  * so a failure halfway never leaves a restaurant nobody can sign into.
@@ -33,8 +33,23 @@ export type ProvisionInput = {
   ownerName: string;
   phone?: string | null;
   city?: string | null;
-  /** Sample categories, dishes and tables, so the dashboard is not empty. */
+  /**
+   * Sample categories, dishes and tables. Off unless asked for: self-signups
+   * start empty, and the console offers it as a choice.
+   */
   starter?: boolean;
+  /**
+   * A ready password hash for a NEW owner account (self-signup emails the
+   * password). Without it a new owner gets a set-password link instead. An
+   * existing account's password is never touched.
+   */
+  ownerPasswordHash?: string;
+  /**
+   * Runs inside the transaction once everything is written. Throw to undo it
+   * all: self-signup sends the welcome email here, so a restaurant whose
+   * owner never got their password is never left behind.
+   */
+  beforeCommit?: (created: { restaurant: Restaurant; ownerId: string; ownerIsNew: boolean }) => Promise<void>;
 };
 
 export type ProvisionResult =
@@ -98,8 +113,9 @@ export async function provisionRestaurant(input: ProvisionInput): Promise<Provis
         .returning();
 
       // One person, one account: an owner adding a second outlet keeps the
-      // password they already have. A new owner gets an account nobody can
-      // sign into until they use their set-password link.
+      // password they already have. A new owner gets the password the caller
+      // chose, or an account nobody can sign into until they use their
+      // set-password link.
       const existing = await tx.query.users.findFirst({
         where: (u, { eq }) => eq(u.email, email),
       });
@@ -109,7 +125,11 @@ export async function provisionRestaurant(input: ProvisionInput): Promise<Provis
       } else {
         const [created] = await tx
           .insert(users)
-          .values({ email, name: input.ownerName.trim() || null, passwordHash: NO_PASSWORD })
+          .values({
+            email,
+            name: input.ownerName.trim() || null,
+            passwordHash: input.ownerPasswordHash ?? NO_PASSWORD,
+          })
           .returning({ id: users.id });
         ownerId = created.id;
       }
@@ -119,7 +139,7 @@ export async function provisionRestaurant(input: ProvisionInput): Promise<Provis
         .values({ userId: ownerId, restaurantId: restaurant.id, role: 'owner' })
         .onConflictDoNothing({ target: [members.userId, members.restaurantId] });
 
-      if (input.starter !== false) {
+      if (input.starter === true) {
         for (const [i, section] of STARTER_MENU.entries()) {
           const [category] = await tx
             .insert(categories)
@@ -147,7 +167,9 @@ export async function provisionRestaurant(input: ProvisionInput): Promise<Provis
         );
       }
 
-      return { restaurant, ownerId, ownerIsNew: !existing };
+      const created = { restaurant, ownerId, ownerIsNew: !existing };
+      await input.beforeCommit?.(created);
+      return created;
     });
 
     // A new restaurant appears in platform admins' switchers, and the

@@ -50,6 +50,13 @@
       "when": 1797161499208,
       "tag": "0006_signups",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797170946247,
+      "tag": "0007_customer_email",
+      "breakpoints": true
     }
   ]
 }

@@ -4,7 +4,6 @@ import { PageTitle } from '@/components/admin/page-title';
 import { Icon } from '@/components/ui/icon';
 import { getDashboardStats } from '@/lib/admin/stats';
 import { formatMoney } from '@/lib/money';
-import { smsIsConsoleOnly } from '@/lib/sms';
 import { cloudinaryConfigured } from '@/lib/cloudinary';
 import { adminPageContext } from '@/lib/auth';
 
@@ -148,11 +147,6 @@ export default async function OverviewPage() {
               Setup checklist
             </h2>
             <ul className="space-y-2.5 text-[15px]">
-              <Check
-                done={!smsIsConsoleOnly()}
-                label="SMS provider connected"
-                hint="Codes print to the server log until you set SMS_PROVIDER."
-              />
               <Check
                 done={cloudinaryConfigured()}
                 label="Cloudinary connected"

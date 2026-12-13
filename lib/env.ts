@@ -21,21 +21,20 @@ const schema = z.object({
 
   SESSION_SECRET: z.string().min(32, 'SESSION_SECRET must be at least 32 characters'),
 
-  SMS_PROVIDER: z
-    .enum(['console', 'fast2sms', 'msg91', 'twilio'])
-    .default('console'),
-  SMS_PROVIDER_KEY: z.string().optional(),
-  SMS_SENDER_ID: z.string().optional(),
-  SMS_TEMPLATE_ID: z.string().optional(),
-  TWILIO_ACCOUNT_SID: z.string().optional(),
-  TWILIO_AUTH_TOKEN: z.string().optional(),
-  TWILIO_FROM_NUMBER: z.string().optional(),
-
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
 
   NEXT_PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),
+
+  /**
+   * Email (lib/email.ts). With a Resend key, signups email the owner their
+   * login details; without one, development prints emails to the log and
+   * production refuses signups rather than create accounts nobody can open.
+   */
+  RESEND_API_KEY: z.string().optional(),
+  /** Defaults to "<brand> <no-reply@PLATFORM_DOMAIN>". */
+  EMAIL_FROM: z.string().optional(),
 
   /**
    * The domain this platform runs on, e.g. `example.com`. Set it and each

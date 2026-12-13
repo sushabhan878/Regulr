@@ -11,7 +11,7 @@ const schema = z.object({
   ownerEmail: z.string().trim().email("Enter the owner's email").max(200),
   phone: z.string().trim().max(20).optional(),
   city: z.string().trim().max(80).optional(),
-  starter: z.boolean().default(true),
+  starter: z.boolean().default(false),
   signupId: z.string().uuid().optional(),
 });
 

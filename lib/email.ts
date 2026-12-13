@@ -1,0 +1,78 @@
+/**
+ * Sending email. Two providers:
+ *
+ *   resend   used whenever RESEND_API_KEY is set (https://resend.com). Plain
+ *            fetch, so it runs the same on Node and on Cloudflare Workers.
+ *   console  development only: prints the message to the server log.
+ *
+ * In production with no key nothing is sent and the call reports failure.
+ * The console provider is never used there: the welcome email carries a
+ * password, and a password must not end up in the Worker's logs.
+ */
+import { brand } from '@/lib/brand';
+import { platformDomain } from '@/lib/hostnames';
+
+export type Email = {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+};
+
+export type SendResult = { ok: boolean; provider: string; detail?: string };
+
+/** `Brand <no-reply@domain>`, unless EMAIL_FROM says otherwise. */
+export function fromAddress(): string {
+  if (process.env.EMAIL_FROM) return process.env.EMAIL_FROM;
+  return `${brand.name} <no-reply@${platformDomain() ?? 'example.com'}>`;
+}
+
+export async function sendEmail(email: Email): Promise<SendResult> {
+  const key = process.env.RESEND_API_KEY;
+  if (key) return resend(key, email);
+  if (process.env.NODE_ENV !== 'production') return consoleProvider(email);
+  console.error('[email] RESEND_API_KEY is not set: email not sent');
+  return { ok: false, provider: 'none', detail: 'not_configured' };
+}
+
+async function resend(key: string, email: Email): Promise<SendResult> {
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        from: fromAddress(),
+        to: [email.to],
+        subject: email.subject,
+        text: email.text,
+        html: email.html,
+      }),
+    });
+    if (res.ok) return { ok: true, provider: 'resend' };
+    // Resend explains itself in the body (unverified domain, bad key, ...).
+    // Logged without the message itself, which may hold a password.
+    const detail = (await res.text()).slice(0, 300);
+    console.error(`[email:resend] ${res.status} ${detail}`);
+    return { ok: false, provider: 'resend', detail };
+  } catch (err) {
+    console.error('[email:resend] request failed', err);
+    return { ok: false, provider: 'resend', detail: 'network_error' };
+  }
+}
+
+function consoleProvider(email: Email): SendResult {
+  // eslint-disable-next-line no-console
+  console.log(
+    `\n┌─ EMAIL (console provider, development only) ─────────\n` +
+      `│ from:    ${fromAddress()}\n│ to:      ${email.to}\n│ subject: ${email.subject}\n│\n` +
+      email.text
+        .split('\n')
+        .map((line) => `│ ${line}`)
+        .join('\n') +
+      `\n└──────────────────────────────────────────────\n`,
+  );
+  return { ok: true, provider: 'console' };
+}
+
+/** True when emails only print to the log (development without a key). */
+export const emailIsConsoleOnly = () => !process.env.RESEND_API_KEY;

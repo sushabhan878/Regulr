@@ -37,15 +37,21 @@ says pricing is coming soon, and signup is a request you approve by hand.
 
 ## Signup flow (no payment)
 
-1. A restaurant fills in the form at `yourdomain.com/signup`: name, wanted web
-   address (checked live), contact details. Rate-limited, with a honeypot.
-2. It appears in the console under **Signup requests**.
-3. You call them, then **Create restaurant** (form prefilled from the request):
-   restaurant, owner account, optional starter menu and 6 tables, in one step.
-4. The console shows the owner's set-password link to send by WhatsApp or email.
+1. A restaurant fills in the form at `yourdomain.com/signup`: restaurant name,
+   owner name, city, email, phone. Rate-limited (5 an hour per IP, 80 a day in
+   all), with a honeypot.
+2. The restaurant is created at once, empty: no sample menu or tables, the
+   owner adds their own. Its address is derived from the name
+   (`admin-<slug>.yourdomain.com`).
+3. The owner gets an email from `no-reply@yourdomain.com` (Resend) with a
+   thank-you, their dashboard address, their email and a generated
+   8-character password. The email is sent inside the setup transaction: if it
+   fails, nothing is kept and the form asks them to try again.
+4. An email that already has an account creates nothing and keeps its
+   password; that address gets a note with its dashboard links instead.
+5. The request is kept in `signups` (status `converted`) for the console.
 
-When you pick a payment provider, step 3 becomes automatic after payment; the
-request table and provisioning code stay as they are.
+When a payment provider is chosen, payment goes before step 2.
 
 ## Built (Phase 1)
 

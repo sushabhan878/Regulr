@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { formatMoney } from '@/lib/money';
-import { maskMobile } from '@/lib/utils';
 import { offMenu, useQuote } from '@/lib/hooks/use-quote';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty';
@@ -33,13 +32,13 @@ export function CheckoutFlow({
   restaurantName,
   tableLabel,
   guest,
-  smsConsoleOnly,
+  emailConsoleOnly,
 }: {
   currency: string;
   restaurantName: string;
   tableLabel: string | null;
   guest: GuestInfo;
-  smsConsoleOnly: boolean;
+  emailConsoleOnly: boolean;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -51,6 +50,9 @@ export function CheckoutFlow({
   const [name, setName] = useState(guest?.name ?? '');
   const [dob, setDob] = useState(guest?.dob ?? '');
   const [mobile, setMobile] = useState(guest?.mobile?.replace(/^91/, '') ?? '');
+  const [email, setEmail] = useState('');
+  const [sentTo, setSentTo] = useState('');
+  const [usedSavedEmail, setUsedSavedEmail] = useState(false);
   const [consent, setConsent] = useState(!!guest);
   const [code, setCode] = useState('');
   const [devCode, setDevCode] = useState<string | null>(null);
@@ -89,6 +91,8 @@ export function CheckoutFlow({
     if (!dob) local.dob = 'Please pick your date of birth';
     if (!/^[6-9]\d{9}$/.test(mobile.replace(/\D/g, '')))
       local.mobile = 'Enter a 10-digit Indian mobile number';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
+      local.email = 'Enter your email address';
     if (!consent) local.consent = 'Please accept the privacy notice';
     if (Object.keys(local).length) {
       setErrors(local);
@@ -100,12 +104,12 @@ export function CheckoutFlow({
       const res = await fetch('/api/otp/send', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ mobile }),
+        body: JSON.stringify({ mobile, email: email.trim() }),
       });
       const data = await res.json();
 
       if (!res.ok) {
-        setErrors({ mobile: data.message ?? 'Could not send the code' });
+        setErrors({ email: data.message ?? 'Could not send the code' });
         return;
       }
       if (data.status === 'already_verified') {
@@ -114,11 +118,13 @@ export function CheckoutFlow({
         return;
       }
       setDevCode(data.devCode ?? null);
+      setSentTo(data.sentTo ?? email.trim());
+      setUsedSavedEmail(!!data.usedSavedEmail);
       setResendIn(RESEND_SECONDS);
       setStep('otp');
-      if (!resend) toast(`Code sent to ${maskMobile(mobile)}`, 'info');
+      if (!resend) toast(`Code sent to ${data.sentTo ?? email.trim()}`, 'info');
     } catch {
-      setErrors({ mobile: 'Network problem. Please try again.' });
+      setErrors({ email: 'Network problem. Please try again.' });
     } finally {
       setBusy(false);
     }
@@ -148,7 +154,7 @@ export function CheckoutFlow({
       toast(
         data.customer?.isReturning
           ? `Good to see you again, ${data.customer.name.split(' ')[0]}!`
-          : 'Mobile verified',
+          : 'Verified',
       );
       setStep('review');
       router.refresh();
@@ -205,8 +211,8 @@ export function CheckoutFlow({
         <section className="px-4">
           <h2 className="text-[17px] font-bold">Who is ordering?</h2>
           <p className="mt-1 text-[13px] text-muted">
-            We verify your number so your order, offers and birthday treat stay
-            yours. One time only.
+            We email you a code to confirm it is you, so your order, offers and
+            birthday treat stay yours. One time only.
           </p>
 
           <div className="mt-4 space-y-3.5">
@@ -240,6 +246,18 @@ export function CheckoutFlow({
               placeholder="98765 43210"
               error={errors.mobile}
             />
+            <Input
+              label="Email"
+              required
+              type="email"
+              inputMode="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              placeholder="ananya@gmail.com"
+              hint="We send your verification code here"
+              error={errors.email}
+            />
 
             <label className="flex items-start gap-2.5 pt-1">
               <input
@@ -249,8 +267,8 @@ export function CheckoutFlow({
                 className="mt-0.5 h-5 w-5 shrink-0 accent-[rgb(var(--c-accent))]"
               />
               <span className="text-[12.5px] leading-relaxed text-muted">
-                I agree that {restaurantName} may store my name, date of birth and
-                mobile number to process this order and send me offers. See the{' '}
+                I agree that {restaurantName} may store my name, date of birth,
+                mobile number and email to process this order and send me offers. See the{' '}
                 <Link href="/privacy" className="font-semibold text-accent underline">
                   privacy notice
                 </Link>
@@ -277,14 +295,16 @@ export function CheckoutFlow({
         <section className="px-4">
           <h2 className="text-[17px] font-bold">Enter the code</h2>
           <p className="mt-1 text-[13px] text-muted">
-            We sent a 6-digit code to +91 {maskMobile(mobile)}. It expires in 5
-            minutes.
+            {usedSavedEmail
+              ? <>This number is linked to the email you verified with before, so we sent the 6-digit code to <b className="text-fg">{sentTo}</b>.</>
+              : <>We emailed a 6-digit code to <b className="text-fg">{sentTo}</b>.</>}{' '}
+            It expires in 5 minutes; check your spam folder if it does not arrive.
           </p>
 
           {devCode && (
             <p className="mt-3 flex items-center gap-2 rounded-control bg-warning/10 p-3 text-[13px] text-warning">
               <Icon name="info" size={15} />
-              Development mode{smsConsoleOnly ? ' (no SMS provider configured)' : ''}:
+              Development mode{emailConsoleOnly ? ' (emails print to the server log)' : ''}:
               your code is <strong className="tabular-nums">{devCode}</strong>
             </p>
           )}
@@ -314,7 +334,7 @@ export function CheckoutFlow({
               }}
               className="font-semibold text-muted underline"
             >
-              Change number
+              Change details
             </button>
             <button
               disabled={resendIn > 0 || busy}

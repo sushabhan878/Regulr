@@ -72,3 +72,12 @@ export async function siteUrls(input: {
 /** The URL a table's QR code encodes. */
 export const tableUrl = (menuBase: string, qrToken: string) =>
   `${menuBase}/?table=${qrToken}`;
+
+/**
+ * A restaurant's dashboard on the platform's own address, with no database
+ * read: for a restaurant created a moment ago, which has no custom domain yet.
+ */
+export function platformAdminUrl(slug: string): string {
+  const host = platformHost(slug, 'admin');
+  return host ? `${scheme()}${host}` : `${devBase()}/admin`;
+}

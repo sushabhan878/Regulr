@@ -35,6 +35,8 @@ export const dobSchema = z
 
 export const otpSendSchema = z.object({
   mobile: mobileSchema,
+  /** Where the code goes, unless this number already has an email on file. */
+  email: z.string().trim().toLowerCase().email('Enter a valid email address').max(200),
 });
 
 export const otpVerifySchema = z.object({
@@ -222,7 +224,7 @@ export const provisionSchema = z.object({
   ownerEmail: z.string().trim().email("Enter the owner's email").max(200),
   phone: z.string().trim().max(20).optional(),
   city: z.string().trim().max(80).optional(),
-  starter: z.boolean().default(true),
+  starter: z.boolean().default(false),
 });
 
 /** The landing page's Get started form. */
@@ -239,6 +241,8 @@ export const signupSchema = z.object({
   /** A hidden field people never fill in. Bots fill in everything. */
   website: z.string().max(200).optional(),
 });
+
+export type SignupInput = z.infer<typeof signupSchema>;
 
 export const setPasswordSchema = z.object({
   token: z.string().min(20).max(200),

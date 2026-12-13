@@ -52,15 +52,17 @@ Each command prompts for the value, so it never ends up in your shell history or
 npx wrangler secret put DATABASE_URL
 npx wrangler secret put SESSION_SECRET
 npx wrangler secret put PLATFORM_API_SECRET
+npx wrangler secret put RESEND_API_KEY
 ```
 
 - `DATABASE_URL`: the Neon pooled URL. The app's config check requires it, and it is the fallback if the Hyperdrive binding is ever missing.
 - `SESSION_SECRET`: a new random value, not the one you use locally.
+- `RESEND_API_KEY`: from resend.com, after verifying your domain there. Signups email the owner their login details; without this key the signup form refuses (nothing is created).
 - `PLATFORM_API_SECRET`: the same value you give the platform console on Vercel (see `platform-admin/README.md`). Without it the console cannot create or suspend restaurants.
 
-Add these as you need them: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `SMS_PROVIDER_KEY`, `SMS_SENDER_ID`, `SMS_TEMPLATE_ID`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`.
+Add these as you need them: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
 
-Settings that aren't secret go in `"vars"` in `wrangler.jsonc`: `SMS_PROVIDER`, `HOST_PATTERN`, `APP_TIMEZONE`, plus `PLATFORM_DOMAIN` or `RESTAURANT_SLUG`. **Change `SMS_PROVIDER` from `console` before going live.**
+Settings that aren't secret go in `"vars"` in `wrangler.jsonc`: `HOST_PATTERN`, `APP_TIMEZONE`, plus `PLATFORM_DOMAIN` or `RESTAURANT_SLUG`. There is no SMS: guests' verification codes are emailed through Resend, like owners' login details.
 
 **Your local `.env` is never deployed.** OpenNext normally bundles `.env` into the Worker as fallback values. `npm run cf:build` strips everything except `NEXT_PUBLIC_*` keys afterwards (`scripts/cf-strip-env.ts`), so a secret you forget to set fails loudly instead of quietly using your development value.
 

@@ -39,9 +39,9 @@ export const GET = handler(async () => {
       : { ok: false, detail: 'run `npm run db:seed`' };
   }
 
-  checks.sms = {
-    ok: true,
-    detail: process.env.SMS_PROVIDER || 'console (codes print to the log)',
+  checks.email = {
+    ok: !!process.env.RESEND_API_KEY || process.env.NODE_ENV !== 'production',
+    detail: process.env.RESEND_API_KEY ? 'resend' : 'not configured - emails print to the log in development',
   };
   checks.images = {
     ok: true,

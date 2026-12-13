@@ -16,6 +16,14 @@ export function normaliseMobile(raw: string): string | null {
 export const maskMobile = (m: string) =>
   m.length > 4 ? `${'•'.repeat(Math.min(6, m.length - 4))}${m.slice(-4)}` : m;
 
+/** `fa•••@gmail.com`: enough to recognise your own address, not to read it. */
+export function maskEmail(email: string): string {
+  const at = email.lastIndexOf('@');
+  if (at < 1) return email;
+  const local = email.slice(0, at);
+  return `${local.slice(0, Math.min(2, local.length - 1) || 1)}•••${email.slice(at)}`;
+}
+
 export function timeAgo(date: Date | string): string {
   const d = typeof date === 'string' ? new Date(date) : date;
   const secs = Math.floor((Date.now() - d.getTime()) / 1000);

@@ -54,6 +54,8 @@ export const POST = handler(async (req: Request) => {
           .set({
             name: data.name,
             dob: data.dob,
+            // The first verified email sticks; later codes go to it.
+            email: existing.email ?? result.email,
             mobileVerifiedAt: now,
             updatedAt: now,
           })
@@ -67,6 +69,7 @@ export const POST = handler(async (req: Request) => {
             restaurantId: r.id,
             name: data.name,
             mobile: data.mobile,
+            email: result.email,
             dob: data.dob,
             mobileVerifiedAt: now,
             marketingConsent: true,

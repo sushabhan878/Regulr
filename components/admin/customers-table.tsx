@@ -17,6 +17,7 @@ type Customer = {
   id: string;
   name: string;
   mobile: string;
+  email: string | null;
   dob: string | null;
   mobileVerifiedAt: string | null;
   visitCount: number;
@@ -87,7 +88,7 @@ export function CustomersTable({ currency }: { currency: string }) {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by name or mobile"
+            placeholder="Search by name, mobile or email"
             aria-label="Search customers"
             className="field py-2.5 pl-10"
           />
@@ -136,7 +137,7 @@ export function CustomersTable({ currency }: { currency: string }) {
               <thead>
                 <tr className="border-b border-border text-left text-[12px] uppercase tracking-wide text-muted">
                   <Th>Guest</Th>
-                  <Th>Mobile</Th>
+                  <Th>Contact</Th>
                   <Th>Birthday</Th>
                   <Th className="text-right">Visits</Th>
                   <Th className="text-right">Spent</Th>
@@ -167,6 +168,11 @@ export function CustomersTable({ currency }: { currency: string }) {
                       >
                         +{c.mobile}
                       </a>
+                      {c.email && (
+                        <a href={`mailto:${c.email}`} className="block max-w-[220px] truncate text-[12.5px] text-muted hover:text-fg">
+                          {c.email}
+                        </a>
+                      )}
                     </Td>
                     <Td className="text-muted">
                       {c.dob

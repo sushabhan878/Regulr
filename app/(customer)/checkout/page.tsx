@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/customer/page-header';
 import { getActiveTable, getGuest } from '@/lib/data/guest';
 import { requireRestaurant } from '@/lib/data/restaurant';
 import { isBirthdayWeek } from '@/lib/offers';
-import { smsIsConsoleOnly } from '@/lib/sms';
+import { emailIsConsoleOnly } from '@/lib/email';
 
 export const metadata: Metadata = { title: 'Checkout' };
 export const dynamic = 'force-dynamic';
@@ -29,7 +29,7 @@ export default async function CheckoutPage() {
         currency={restaurant.currency}
         restaurantName={restaurant.name}
         tableLabel={tableLabel}
-        smsConsoleOnly={smsIsConsoleOnly()}
+        emailConsoleOnly={emailIsConsoleOnly()}
         guest={
           guest
             ? {

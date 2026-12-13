@@ -35,7 +35,7 @@ export function AddRestaurant({
   onCreated: (r: Created) => void;
 }) {
   const [form, setForm] = useState(EMPTY);
-  const [starter, setStarter] = useState(true);
+  const [starter, setStarter] = useState(false);
   const [slugTouched, setSlugTouched] = useState(false);
   const [slugState, setSlugState] = useState<SlugState>({ kind: 'idle' });
   const [errors, setErrors] = useState<Record<string, string>>({});

@@ -10,7 +10,7 @@ export default async function CustomersAdminPage() {
     <>
       <PageTitle
         title="Customers"
-        subtitle="Every guest who verified a mobile number, with visits and spend"
+        subtitle="Every verified guest, with their mobile, email, visits and spend"
       />
       <CustomersTable currency={restaurant.currency} />
     </>

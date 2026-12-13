@@ -16,7 +16,7 @@ function csvCell(value: unknown): string {
 }
 
 export const GET = handler(async () => {
-  // A CSV of every guest's name, mobile number and birthday leaving the
+  // A CSV of every guest's name, mobile number, email and birthday leaving the
   // building is an owner decision, not something a shift account should do.
   const ctx = await adminContext({ write: true });
   if (!ctx.ok) return ctx.response;
@@ -31,6 +31,7 @@ export const GET = handler(async () => {
   const header = [
     'Name',
     'Mobile',
+    'Email',
     'Date of birth',
     'Verified',
     'Visits',
@@ -43,6 +44,7 @@ export const GET = handler(async () => {
     [
       c.name,
       `+${c.mobile}`,
+      c.email ?? '',
       c.dob ?? '',
       c.mobileVerifiedAt ? 'yes' : 'no',
       c.visitCount,

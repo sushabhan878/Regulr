@@ -7,7 +7,7 @@
  *
  * The Hyperdrive and D1 ids below came from one-time `wrangler ... create`
  * commands - see CLOUDFLARE.md for the exact steps. Secrets (DATABASE_URL,
- * SESSION_SECRET, SMS and Cloudinary keys) are NOT in this file: they are set
+ * SESSION_SECRET, RESEND_API_KEY and Cloudinary keys) are NOT in this file: they are set
  * with `npx wrangler secret put <NAME>`.
  */
 {
@@ -74,10 +74,9 @@
   ],
 
   // Non-secret settings. Secrets go through `wrangler secret put`.
-  // Set SMS_PROVIDER (fast2sms | msg91 | twilio) here before going live:
-  // "console" only prints codes to the log, which no guest can read.
+  // Guests' verification codes and owners' login details are emailed from
+  // no-reply@PLATFORM_DOMAIN (RESEND_API_KEY secret); there is no SMS.
   "vars": {
-    "SMS_PROVIDER": "console",
     "HOST_PATTERN": "flat",
     "APP_TIMEZONE": "Asia/Kolkata",
     "PLATFORM_DOMAIN": "regulr.studio",

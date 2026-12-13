@@ -292,6 +292,13 @@ export const customers = pgTable(
     name: text('name').notNull(),
     /** E.164 without the plus, e.g. 919876543210 */
     mobile: text('mobile').notNull(),
+    /**
+     * Where this guest's verification codes go. Set by the first code they
+     * verify and kept from then on: a later code for this mobile number goes
+     * here, not to whatever address is typed, so knowing someone's number is
+     * not enough to sign in as them. Null for guests verified before email.
+     */
+    email: text('email'),
     dob: date('dob'),
     mobileVerifiedAt: timestamp('mobile_verified_at', { withTimezone: true }),
     visitCount: integer('visit_count').notNull().default(0),
@@ -319,6 +326,8 @@ export const otpRequests = pgTable(
       .notNull()
       .references(() => restaurants.id, { onDelete: 'cascade' }),
     mobile: text('mobile').notNull(),
+    /** The address this code was emailed to; the guest's email once verified. */
+    email: text('email'),
     /** sha256(code + SESSION_SECRET). The plain code never touches the DB. */
     codeHash: text('code_hash').notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),

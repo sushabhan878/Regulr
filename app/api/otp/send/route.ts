@@ -1,12 +1,16 @@
+import { and, eq } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { after } from 'next/server';
-import { badRequest, handler, notFound, ok, parseBody, serverError, tooMany } from '@/lib/api';
+import { db } from '@/db';
+import { customers } from '@/db/schema';
+import { handler, notFound, ok, parseBody, serverError, tooMany } from '@/lib/api';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
 import { getRestaurant } from '@/lib/data/restaurant';
 import { sweepWhenDue } from '@/lib/housekeeping';
 import { sendOtp } from '@/lib/otp';
 import { otpSendSchema } from '@/lib/validation';
 import { CUSTOMER_COOKIE, verifyCustomerToken } from '@/lib/session';
+import { maskEmail } from '@/lib/utils';
 
 export const POST = handler(async (req: Request) => {
   const r = await getRestaurant();
@@ -15,7 +19,7 @@ export const POST = handler(async (req: Request) => {
   const { data, response } = await parseBody(req, otpSendSchema);
   if (response) return response;
 
-  // Already-verified device on the same number: no SMS needed.
+  // Already-verified device on the same number: no code needed.
   const jar = await cookies();
   const session = await verifyCustomerToken(jar.get(CUSTOMER_COOKIE)?.value);
   if (session?.mobile === data.mobile && session.restaurantId === r.id) {
@@ -32,27 +36,41 @@ export const POST = handler(async (req: Request) => {
   }
 
   // Expired codes and spent rate-limit windows are swept from here, after the
-  // response. This path already waits on an SMS, and it is the one that
+  // response. This path already waits on an email, and it is the one that
   // creates most of those rows in the first place.
   sweepWhenDue(after);
 
-  const result = await sendOtp(r.id, data.mobile, r.name);
+  // Where the code goes. A number that has verified before has its email on
+  // file, and the code goes there whatever was typed: otherwise anyone who
+  // knows a guest's mobile number could have the code sent to their own
+  // inbox and sign in as that guest. A new number uses the email typed.
+  const known = await db.query.customers.findFirst({
+    where: and(eq(customers.restaurantId, r.id), eq(customers.mobile, data.mobile)),
+    columns: { email: true },
+  });
+  const target = known?.email ?? data.email;
+
+  const result = await sendOtp(r.id, data.mobile, target, r.name);
 
   if (!result.ok) {
     if (result.reason === 'rate_limited') {
       const mins = Math.ceil((result.retryAfterSeconds ?? 3600) / 60);
       return tooMany(
-        `You have requested 3 codes in the last hour. Try again in ${mins} minute${mins === 1 ? '' : 's'}.`,
+        `Too many codes requested in the last hour. Try again in ${mins} minute${mins === 1 ? '' : 's'}.`,
         result.retryAfterSeconds,
       );
     }
-    return serverError('We could not send the code. Please check the number.');
+    return serverError('We could not email the code. Please check the address and try again.');
   }
 
   return ok({
     status: 'sent',
     expiresAt: result.expiresAt.toISOString(),
-    /** Present only when SMS_PROVIDER=console (local development). */
+    /** Masked, so the guest can tell which inbox to check. */
+    sentTo: maskEmail(target),
+    /** True when the code went to the email already on file, not the one typed. */
+    usedSavedEmail: known?.email != null && known.email !== data.email,
+    /** Present only in local development, when emails print to the log. */
     devCode: result.devCode,
   });
 });
