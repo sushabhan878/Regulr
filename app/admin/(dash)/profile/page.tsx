@@ -43,6 +43,7 @@ export default async function ProfileAdminPage() {
                 url: restaurant.websiteUrl ?? restaurant.social?.website ?? '',
               }}
               siteUrl={urls.site}
+              built={Boolean(restaurant.websiteDoc || restaurant.websiteDraft || restaurant.websiteTemplate)}
             />
           </div>
         )}

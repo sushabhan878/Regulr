@@ -1,59 +1,41 @@
 /**
- * A template, rendered with this restaurant's real data.
+ * A full-page preview, outside the builder.
  *
- * The point of the whole gallery. A name and a colour swatch cannot tell an
- * owner whether their dishes, their photographs and their opening hours look
- * right in a given layout, and a stock screenshot of somebody else's
- * restaurant is worse than nothing - so each of the ten is previewed with
- * exactly what the live site would show.
- *
- * Outside the (dash) group, so it renders full-bleed with no sidebar.
+ *   /admin/website/preview/<template>   a template, with this restaurant's
+ *                                       real menu, hours and photos
+ *   /admin/website/preview/draft        the builder's saved working copy
  */
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { PreviewBar } from '@/components/admin/preview-bar';
-import { WebsitePreview } from '@/components/admin/website-preview';
-import { SiteTemplate } from '@/components/site/registry';
+import { TemplateBar } from '@/components/admin/builder/template-bar';
+import { SitePage } from '@/components/site/site-page';
 import { adminPageContext, canEdit } from '@/lib/auth';
-import { loadSiteView } from '@/lib/data/site';
-import { isTemplateId, templateId, templateMeta } from '@/lib/site/templates';
+import { basicsOf, draftDoc, freshRestaurant, loadSiteData } from '@/lib/data/site';
+import { buildTemplateDoc } from '@/lib/site/presets';
+import { isTemplateId, templateMeta } from '@/lib/site/templates';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: 'Website preview', robots: { index: false, follow: false } };
 
-// A preview is the owner's own working copy of a page that may not be live.
-export const metadata: Metadata = {
-  robots: { index: false, follow: false },
-};
-
-export default async function TemplatePreviewPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ template: string }>;
-  searchParams: Promise<{ embed?: string }>;
-}) {
+export default async function PreviewPage({ params }: { params: Promise<{ template: string }> }) {
   const { template } = await params;
-  if (!isTemplateId(template)) notFound();
-
   const { restaurant, session } = await adminPageContext();
   if (!canEdit(session)) notFound();
-  const view = await loadSiteView(restaurant, template);
-  const meta = templateMeta(template);
-  const enabled = restaurant.websiteMode === 'hosted';
-  if ((await searchParams).embed === '1' && enabled) return <WebsitePreview initial={view} />;
 
+  if (template === 'draft') {
+    const fresh = (await freshRestaurant(restaurant.id)) ?? restaurant;
+    const doc = draftDoc(fresh);
+    if (!doc) notFound();
+    return <SitePage doc={doc} data={await loadSiteData(fresh)} />;
+  }
+
+  if (!isTemplateId(template)) notFound();
+  const fresh = (await freshRestaurant(restaurant.id)) ?? restaurant;
+  const doc = buildTemplateDoc(template, basicsOf(fresh));
   return (
     <>
-      {/* Room for the bar, so the template's footer is never underneath it. */}
-      <div className="pb-20">
-        <SiteTemplate view={view} />
-      </div>
-      <PreviewBar
-        template={template}
-        name={meta.name}
-        enabled={enabled}
-        isCurrent={enabled && templateId(restaurant.websiteTemplate) === template}
-      />
+      <div className="pb-24"><SitePage doc={doc} data={await loadSiteData(fresh)} /></div>
+      <TemplateBar id={template} name={templateMeta(template).name} hasDesign={Boolean(draftDoc(fresh))} />
     </>
   );
 }

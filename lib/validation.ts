@@ -2,7 +2,6 @@
  * Every request body is parsed through one of these before it touches the DB.
  */
 import { z } from 'zod';
-import { imageUrlProblem, mapEmbedProblem, normalizeLink } from '@/lib/safe-url';
 import { isTemplateId } from '@/lib/site/templates';
 import { normaliseMobile } from './utils';
 
@@ -105,114 +104,28 @@ export const domainSchema = z.object({
 /* ------------------------------ the website ------------------------------- */
 
 /**
- * The copy on a hosted template.
- *
- * Every field optional, every one trimmed, and the three kinds of URL checked
- * against what the page's CSP will actually load - see lib/safe-url.ts for why
- * that check lives there rather than being left to the browser.
+ * Website settings: none, their own site elsewhere, or one built here.
+ * The built website itself is checked by sanitizeDoc in lib/site/doc.ts.
  */
-export const siteContentSchema = z.object({
-  name: z.string().trim().max(100).optional(),
-  logoUrl: z.string().trim().max(500).refine((v) => imageUrlProblem(v) === null, {
-    message: 'Use an uploaded logo or a supported image address',
-  }).optional(),
-  accent: z.string().trim().regex(/^(?:#[0-9a-fA-F]{6})?$/, 'Enter a hex color such as #ad5138').optional(),
-  eyebrow: z.string().trim().max(80).optional(),
-  headline: z.string().trim().max(120, 'Keep the headline under 120 characters').optional(),
-  subline: z.string().trim().max(280, 'Keep this under 280 characters').optional(),
-  heroImageUrl: z
-    .string()
-    .trim()
-    .max(500)
-    .refine((v) => imageUrlProblem(v) === null, {
-      message: 'Upload the hero image here rather than pasting a link',
-    })
-    .optional(),
-  ctaLabel: z.string().trim().max(40, 'Keep the button text short').optional(),
-  aboutTitle: z.string().trim().max(80).optional(),
-  aboutBody: z.string().trim().max(2400, 'That is longer than a website wants').optional(),
-  aboutImageUrl: z
-    .string()
-    .trim()
-    .max(500)
-    .refine((v) => imageUrlProblem(v) === null, {
-      message: 'Upload that image here rather than pasting a link',
-    })
-    .optional(),
-  highlights: z
-    .array(
-      z.object({
-        title: z.string().trim().max(60, 'Keep each title short').default(''),
-        body: z.string().trim().max(220, 'Keep each one to a sentence or two').default(''),
-      }),
-    )
-    .max(4, 'Four is the most a template shows')
-    .optional(),
-  quote: z.string().trim().max(300).optional(),
-  quoteBy: z.string().trim().max(60).optional(),
-  gallery: z
-    .array(
-      z
-        .string()
-        .trim()
-        .max(500)
-        .refine((v) => imageUrlProblem(v) === null, {
-          message: 'Gallery pictures have to be uploaded here',
-        }),
-    )
-    .max(8, 'Eight pictures is the most a template shows')
-    .optional(),
-  bookingUrl: z
-    .string()
-    .trim()
-    .max(500)
-    .refine((v) => v === '' || 'url' in normalizeLink(v), {
-      message: 'Enter a full booking address, like https://...',
-    })
-    .optional(),
-  bookingLabel: z.string().trim().max(40).optional(),
-  mapEmbedUrl: z
-    .string()
-    .trim()
-    .max(1200)
-    .refine((v) => mapEmbedProblem(v) === null, {
-      message: 'Use the embed address from Google Maps → Share → Embed a map',
-    })
-    .optional(),
-  showMenu: z.boolean().optional(),
-  showAbout: z.boolean().optional(),
-  showHighlights: z.boolean().optional(),
-  showQuote: z.boolean().optional(),
-  showGallery: z.boolean().optional(),
-  showOffers: z.boolean().optional(),
-  showVisit: z.boolean().optional(),
-  menuTitle: z.string().trim().max(80).optional(),
-  galleryTitle: z.string().trim().max(80).optional(),
-  visitTitle: z.string().trim().max(80).optional(),
-  seoTitle: z.string().trim().max(70).optional(),
-  seoDescription: z.string().trim().max(160).optional(),
-});
-
-export const siteDesignSchema = z.object({
-  template: z.custom<import('@/lib/site/templates').TemplateId>(isTemplateId, 'Pick a template'),
-  content: siteContentSchema,
-});
-
-export const publishSiteSchema = siteDesignSchema.extend({
-  revision: z.string().regex(/^[a-f0-9]{64}$/),
-});
-
 export const websiteSchema = z.object({
   mode: z.enum(['none', 'external', 'hosted']),
   /** `external` mode: their own site. Checked only when that mode is chosen. */
   url: z.string().trim().max(500).optional(),
-  template: z
-    .string()
-    .trim()
-    .max(40)
-    .refine((v) => v === '' || isTemplateId(v), { message: 'Pick one of the templates' })
-    .optional(),
-  content: siteContentSchema.optional(),
+});
+
+/** Start the builder from a template. Replaces the working copy. */
+export const startSiteSchema = z.object({
+  template: z.custom<import('@/lib/site/templates').TemplateId>(isTemplateId, 'Pick a template'),
+});
+
+/** An autosave from the builder. `doc` is sanitised separately. */
+export const saveDraftSchema = z.object({
+  doc: z.record(z.string(), z.unknown()),
+  revision: z.string().max(64),
+});
+
+export const publishDraftSchema = z.object({
+  revision: z.string().max(64),
 });
 
 /* --------------------------- platform console ---------------------------- */

@@ -24,6 +24,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
+import type { SiteDoc } from '../lib/site/doc';
 
 /* -------------------------------------------------------------------------- */
 /* Enums                                                                      */
@@ -203,7 +204,12 @@ export const restaurants = pgTable('restaurants', {
   websiteUrl: text('website_url'),
   /** `hosted` mode only: which template. See lib/site/templates.ts. */
   websiteTemplate: text('website_template'),
+  /** The old fixed-template fields. Read only to open such a site in the builder. */
   websiteContent: jsonb('website_content').$type<SiteContent>(),
+  /** The published website, as built in the builder. See lib/site/doc.ts. */
+  websiteDoc: jsonb('website_doc').$type<SiteDoc>(),
+  /** The builder's working copy, saved as the owner edits. Not public. */
+  websiteDraft: jsonb('website_draft').$type<SiteDoc>(),
   isActive: boolean('is_active').notNull().default(true),
   ...timestamps,
 });

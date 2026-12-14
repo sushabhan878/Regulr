@@ -13,11 +13,12 @@ import { useToast } from '@/components/ui/toast';
 const MODES = [
   { value: 'none', label: 'No website', detail: 'Guests can still use your QR menu.' },
   { value: 'external', label: 'Existing website', detail: 'Use the web address you already have.' },
-  { value: 'hosted', label: 'Use a template', detail: 'Publish a website with your restaurant details and menu.' },
+  { value: 'hosted', label: 'Build a website', detail: 'Pick a template and design your own site, with your live menu and hours.' },
 ] satisfies { value: WebsiteMode; label: string; detail: string }[];
 
-export function WebsiteCard({ current, siteUrl }: {
+export function WebsiteCard({ current, siteUrl, built = false }: {
   current: { mode: WebsiteMode; url: string };
+  built?: boolean;
   siteUrl: string | null;
 }) {
   const router = useRouter();
@@ -32,13 +33,13 @@ export function WebsiteCard({ current, siteUrl }: {
     setBusy(true);
     setError('');
     try {
-      const response = await api.put<{ data: { url: string } }>('website', {
+      const response = await api.put<{ data: { url: string; built: boolean } }>('website', {
         mode,
         ...(mode === 'external' ? { url } : {}),
       });
       setUrl(response.data.url);
-      toast(mode === 'hosted' ? 'Website template enabled.' : 'Website settings saved.');
-      if (mode === 'hosted') router.push('/admin/website');
+      toast(mode === 'hosted' ? 'Now design your website.' : 'Website settings saved.');
+      if (mode === 'hosted') router.push(response.data.built ? '/admin/website' : '/admin/website/templates');
       router.refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save website settings.');
@@ -70,11 +71,11 @@ export function WebsiteCard({ current, siteUrl }: {
         )}
         {mode !== 'external' && error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <div className="flex flex-wrap items-center gap-3">
-          {changed && <Button type="submit" loading={busy}>{mode === 'hosted' ? 'Enable website template' : 'Save website settings'}</Button>}
+          {changed && <Button type="submit" loading={busy}>{mode === 'hosted' ? 'Choose a template' : 'Save website settings'}</Button>}
           {mode === 'hosted' && current.mode === 'hosted' && (
             <>
-              <Link href="/admin/website" className="btn-primary px-4 py-2 text-sm">
-                <Icon name="palette" size={16} /> Customize your website
+              <Link href={built ? '/admin/website' : '/admin/website/templates'} className="btn-primary px-4 py-2 text-sm">
+                <Icon name="palette" size={16} /> {built ? 'Open the website builder' : 'Choose a template'}
               </Link>
               {siteUrl && <a href={siteUrl} target="_blank" rel="noreferrer" className="text-sm font-semibold text-accent">View live site</a>}
             </>

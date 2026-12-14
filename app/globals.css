@@ -235,3 +235,14 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Website template gallery: cards and intro rise in, one after another. */
+@keyframes tpl-rise {
+  from { opacity: 0; transform: translateY(26px); }
+  to { opacity: 1; transform: none; }
+}
+.tpl-intro { animation: tpl-rise .8s cubic-bezier(.2, .75, .2, 1) both; }
+.tpl-card { animation: tpl-rise .9s cubic-bezier(.2, .75, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .tpl-intro, .tpl-card { animation: none; }
+}
