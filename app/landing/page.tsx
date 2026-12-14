@@ -20,13 +20,17 @@ const FACTS: { value: number; unit?: string; label: string }[] = [
   { value: 1, label: 'dashboard for all of it' },
 ];
 
-const INCLUDED = [
-  'QR menu and table ordering',
-  'Live order board and staff accounts',
-  'Verified customer list with export',
-  'Offers, coupons and spin-to-win',
-  'Website builder with six starting designs',
-  'Setup help from our team',
+const PERKS = [
+  { title: `Full ${brand.name} dashboard access`, body: 'QR menu, order board, customers, offers, games and your website.' },
+  { title: 'Feedback and support', body: 'A direct line to us for questions and requests.' },
+  { title: 'Help with setting up', body: 'We get your menu, tables and QR codes ready with you.' },
+  { title: 'Free monthly maintenance', body: 'Updates and upkeep every month, at no extra cost.' },
+];
+
+/** What the same plans will cost once the early-bird offer has closed. */
+const STANDARD = [
+  { name: 'Monthly', price: '2,499', suffix: '+ GST / month' },
+  { name: 'Yearly', price: '14,999', suffix: '/ year' },
 ];
 
 const FAQ = [
@@ -89,7 +93,7 @@ export default async function LandingPage() {
             <Words text="Turn every table into an order, and every order into a" />{' '}
             <span className="lp-w">
               <span className="lp-serif lp-grad" style={{ '--i': 12 } as React.CSSProperties}>
-                regular.
+                regulr.
               </span>
             </span>
           </h1>
@@ -342,39 +346,84 @@ export default async function LandingPage() {
 
       {/* ------------------------------ pricing ----------------------------- */}
       <section id="pricing" className="relative mx-auto max-w-7xl px-5 pb-28 sm:px-8 sm:pb-40">
-        <div className="grid items-center gap-12 lg:grid-cols-[1fr_0.9fr] lg:gap-20">
-          <div data-r>
-            <p className="lp-eyebrow">Pricing</p>
-            <h2 className="lp-display lp-h2 mt-5">
-              Simple pricing, <span className="lp-serif lp-grad">coming soon.</span>
-            </h2>
-            <p className="mt-6 max-w-xl text-[17px] leading-relaxed text-muted">
-              We are onboarding our first restaurants now. Tell us about yours and we will walk you through it and the
-              plan that fits.
+        <div data-r className="mx-auto max-w-3xl text-center">
+          <p className="lp-eyebrow">Pricing</p>
+          <h2 className="lp-display lp-h2 mt-5">
+            Early-bird pricing, <span className="lp-serif lp-grad">while it lasts.</span>
+          </h2>
+          <p className="mx-auto mt-6 max-w-xl text-[17px] leading-relaxed text-muted">
+            Two ways to start while we onboard our first restaurants. Both come with everything below.
+          </p>
+        </div>
+
+        <div className="mx-auto mt-14 grid max-w-5xl gap-5 lg:grid-cols-2">
+          {/* Monthly */}
+          <article data-r className="lp-card flex flex-col p-7 sm:p-10">
+            <p className="flex min-h-[28px] items-center text-[12.5px] font-bold uppercase tracking-[0.18em] text-muted">Monthly</p>
+            <p className="mt-2 font-heading text-[26px] font-bold leading-tight tracking-tight">Pay as you go.</p>
+            <p className="mt-7 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="lp-price">
+                <span className="lp-rupee">₹</span>1,499
+              </span>
+              <span className="text-[15px] font-medium text-muted">+ GST / month</span>
             </p>
-          </div>
-          <div data-r style={{ '--d': '120ms' } as React.CSSProperties} className="lp-ring">
-            <div className="p-7 sm:p-10">
-              <p className="flex items-center gap-2.5 text-[12.5px] font-bold uppercase tracking-[0.18em] text-accent">
-                <span className="lp-live" /> Early access
+            <p className="mt-2 text-[14px] text-muted">
+              Early-bird rate. <s className="opacity-70">₹2,499</s> after the offer.
+            </p>
+            <Perks />
+            <Link href={signup} className="lp-btn lp-btn-ghost mt-9 w-full">
+              Start monthly <Icon name="arrow-right" size={17} />
+            </Link>
+          </article>
+
+          {/* Lifetime */}
+          <div data-r style={{ '--d': '120ms' } as React.CSSProperties} className="lp-ring flex flex-col">
+            <article className="flex flex-1 flex-col p-7 sm:p-10">
+              <div className="flex min-h-[28px] flex-wrap items-center justify-between gap-3">
+                <p className="flex items-center gap-2.5 text-[12.5px] font-bold uppercase tracking-[0.18em] text-accent">
+                  <span className="lp-live" /> Lifetime
+                </p>
+                <span className="lp-badge">Early bird · first 50 restaurants</span>
+              </div>
+              <p className="mt-2 font-heading text-[26px] font-bold leading-tight tracking-tight">Pay once. Yours for good.</p>
+              <p className="mt-7 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="lp-price lp-grad">
+                  <span className="lp-rupee">₹</span>19,999
+                </span>
+                <span className="text-[15px] font-medium text-muted">one time</span>
               </p>
-              <p className="mt-4 font-heading text-[30px] font-bold leading-tight tracking-tight">Everything, from day one.</p>
-              <ul className="mt-7 space-y-3.5 text-[15.5px]">
-                {INCLUDED.map((line) => (
-                  <li key={line} className="flex items-start gap-3">
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg">
-                      <Icon name="check" size={12} strokeWidth={3.4} />
-                    </span>
-                    {line}
-                  </li>
-                ))}
-              </ul>
+              <p className="mt-2 text-[14px] text-muted">No monthly bill, ever. Only for the first 50 restaurants.</p>
+              <Perks />
               <Link href={signup} className="lp-btn lp-btn-primary mt-9 w-full">
-                Get started <Icon name="arrow-right" size={17} className="lp-arrow" />
+                Claim lifetime access <Icon name="arrow-right" size={17} className="lp-arrow" />
               </Link>
-            </div>
+            </article>
           </div>
         </div>
+
+        {/* What it costs later, one click away. */}
+        <details data-r className="lp-later mx-auto mt-10 max-w-5xl">
+          <summary>
+            See our standard pricing, after the early-bird offer
+            <Icon name="chevron-down" size={17} className="lp-later-chev" />
+          </summary>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            {STANDARD.map((plan) => (
+              <div key={plan.name} className="rounded-[22px] border border-white/[0.08] bg-white/[0.025] p-6 sm:p-7">
+                <p className="text-[12.5px] font-bold uppercase tracking-[0.18em] text-muted">{plan.name}</p>
+                <p className="mt-3 flex flex-wrap items-baseline gap-x-2.5">
+                  <span className="lp-display text-[clamp(2rem,4vw,2.8rem)]">
+                    <span className="lp-rupee">₹</span>{plan.price}
+                  </span>
+                  <span className="text-[14.5px] font-medium text-muted">{plan.suffix}</span>
+                </p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 text-center text-[14px] text-muted">
+            These prices start once the early-bird offer has closed. Everything above is included in both.
+          </p>
+        </details>
       </section>
 
       {/* -------------------------------- faq ------------------------------- */}
@@ -449,6 +498,25 @@ function FeatureHead({ icon, title }: { icon: IconName; title: string }) {
       </span>
       <h3 className="mt-6 font-heading text-[25px] font-bold leading-tight tracking-tight">{title}</h3>
     </>
+  );
+}
+
+/** What every plan comes with. The same list on both cards, on purpose. */
+function Perks() {
+  return (
+    <ul className="mt-8 flex-1 space-y-4 border-t border-white/[0.08] pt-8">
+      {PERKS.map((perk) => (
+        <li key={perk.title} className="flex items-start gap-3.5">
+          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg">
+            <Icon name="check" size={12} strokeWidth={3.4} />
+          </span>
+          <span>
+            <span className="block text-[16px] font-semibold leading-snug">{perk.title}</span>
+            <span className="mt-0.5 block text-[14px] leading-snug text-muted">{perk.body}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

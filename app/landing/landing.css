@@ -999,7 +999,7 @@ html:has(.lp) {
   animation: lp-spin 5.5s linear infinite;
   box-shadow: 0 50px 120px -40px rgb(255 98 36 / 0.55);
 }
-.lp-ring > div {
+.lp-ring > * {
   border-radius: 28.5px;
   background:
     radial-gradient(90% 60% at 100% 0%, rgb(255 98 36 / 0.16), transparent 60%),
@@ -1008,6 +1008,57 @@ html:has(.lp) {
 @keyframes lp-spin {
   to { --lp-a: 360deg; }
 }
+
+.lp-price {
+  font-family: var(--f-heading);
+  font-size: clamp(3.4rem, 7vw, 5rem);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+}
+/* The rupee sign comes from a fallback font, so it is set a little smaller and lighter to sit with the digits. */
+.lp-rupee {
+  margin-right: 0.06em;
+  font-size: 0.62em;
+  font-weight: 600;
+  letter-spacing: 0;
+  vertical-align: 0.22em;
+}
+.lp-badge {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff6224, #ffb830);
+  color: #1a0b02;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.lp-later summary {
+  display: flex;
+  width: fit-content;
+  margin-inline: auto;
+  cursor: pointer;
+  list-style: none;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.25rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.25);
+  font-size: 15.5px;
+  font-weight: 600;
+  text-align: center;
+  transition: color 0.25s, border-color 0.25s;
+}
+.lp-later summary::-webkit-details-marker { display: none; }
+.lp-later summary:hover {
+  color: #ff9a63;
+  border-color: #ff9a63;
+}
+.lp-later-chev { transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.lp-later[open] .lp-later-chev { transform: rotate(180deg); }
+.lp-later[open] > :not(summary) { animation: lp-fade 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 
 /* -------------------------------- faq ------------------------------ */
 
