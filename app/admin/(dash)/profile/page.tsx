@@ -4,6 +4,7 @@ import { PageTitle } from '@/components/admin/page-title';
 import { ProfileForm } from '@/components/admin/profile-form';
 import { WebsiteCard } from '@/components/admin/website-card';
 import { adminPageContext, canEdit } from '@/lib/auth';
+import { hasDesign } from '@/lib/data/site';
 import { siteUrls } from '@/lib/data/urls';
 
 export const dynamic = 'force-dynamic';
@@ -43,7 +44,7 @@ export default async function ProfileAdminPage() {
                 url: restaurant.websiteUrl ?? restaurant.social?.website ?? '',
               }}
               siteUrl={urls.site}
-              built={Boolean(restaurant.websiteDoc || restaurant.websiteDraft || restaurant.websiteTemplate)}
+              built={hasDesign(restaurant)}
             />
           </div>
         )}

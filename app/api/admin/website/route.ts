@@ -5,6 +5,7 @@ import { restaurants, type Restaurant } from '@/db/schema';
 import { badRequest, handler, notFound, ok, parseBody } from '@/lib/api';
 import { adminContext } from '@/lib/auth';
 import { TAGS } from '@/lib/cache';
+import { hasDesign } from '@/lib/data/site';
 import { siteUrls } from '@/lib/data/urls';
 import { normalizeLink } from '@/lib/safe-url';
 import { websiteSchema } from '@/lib/validation';
@@ -14,7 +15,7 @@ export const dynamic = 'force-dynamic';
 const settings = (row: Restaurant) => ({
   mode: row.websiteMode,
   url: row.websiteUrl ?? row.social?.website ?? '',
-  built: Boolean(row.websiteDoc || row.websiteDraft || row.websiteTemplate),
+  built: hasDesign(row),
 });
 
 export const GET = handler(async () => {

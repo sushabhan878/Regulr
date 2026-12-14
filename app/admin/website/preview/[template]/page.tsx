@@ -10,7 +10,7 @@ import { notFound } from 'next/navigation';
 import { TemplateBar } from '@/components/admin/builder/template-bar';
 import { SitePage } from '@/components/site/site-page';
 import { adminPageContext, canEdit } from '@/lib/auth';
-import { basicsOf, draftDoc, freshRestaurant, loadSiteData } from '@/lib/data/site';
+import { basicsOf, draftDoc, freshRestaurant, hasDesign, loadSiteData } from '@/lib/data/site';
 import { buildTemplateDoc } from '@/lib/site/presets';
 import { isTemplateId, templateMeta } from '@/lib/site/templates';
 
@@ -35,7 +35,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ templa
   return (
     <>
       <div className="pb-24"><SitePage doc={doc} data={await loadSiteData(fresh)} /></div>
-      <TemplateBar id={template} name={templateMeta(template).name} hasDesign={Boolean(draftDoc(fresh))} />
+      <TemplateBar id={template} name={templateMeta(template).name} hasDesign={hasDesign(fresh)} />
     </>
   );
 }

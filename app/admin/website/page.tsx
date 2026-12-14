@@ -8,7 +8,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Builder } from '@/components/admin/builder/builder';
 import { adminPageContext, canEdit } from '@/lib/auth';
-import { docRevision, draftDoc, freshRestaurant, loadSiteData, publishedDoc } from '@/lib/data/site';
+import { docRevision, draftDoc, freshRestaurant, hasDesign, loadSiteData, publishedDoc } from '@/lib/data/site';
 import { siteUrls } from '@/lib/data/urls';
 import { presetTheme } from '@/lib/site/presets';
 import { TEMPLATES } from '@/lib/site/templates';
@@ -21,7 +21,7 @@ export default async function WebsiteBuilderPage() {
   if (!canEdit(session)) redirect('/admin');
 
   const fresh = (await freshRestaurant(restaurant.id)) ?? restaurant;
-  const doc = draftDoc(fresh);
+  const doc = hasDesign(fresh) ? draftDoc(fresh) : null;
   if (!doc) redirect('/admin/website/templates');
 
   const live = fresh.websiteMode === 'hosted' ? publishedDoc(fresh) : null;

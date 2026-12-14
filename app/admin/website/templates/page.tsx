@@ -9,7 +9,7 @@ import { redirect } from 'next/navigation';
 import { TemplateGallery } from '@/components/admin/builder/template-gallery';
 import { SitePage } from '@/components/site/site-page';
 import { adminPageContext, canEdit } from '@/lib/auth';
-import { basicsOf, draftDoc, freshRestaurant, loadSiteData } from '@/lib/data/site';
+import { basicsOf, draftDoc, freshRestaurant, hasDesign, loadSiteData } from '@/lib/data/site';
 import { buildTemplateDoc } from '@/lib/site/presets';
 import { TEMPLATES } from '@/lib/site/templates';
 
@@ -21,7 +21,7 @@ export default async function TemplatesPage() {
   if (!canEdit(session)) redirect('/admin');
 
   const fresh = (await freshRestaurant(restaurant.id)) ?? restaurant;
-  const existing = draftDoc(fresh);
+  const existing = hasDesign(fresh) ? draftDoc(fresh) : null;
   const data = await loadSiteData(fresh);
   const basics = basicsOf(fresh);
 

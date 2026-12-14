@@ -51,11 +51,17 @@ export const loadSiteData = cache(async function loadSiteData(restaurant: Restau
  */
 export function publishedDoc(restaurant: Restaurant): SiteDoc | null {
   if (restaurant.websiteDoc) return restaurant.websiteDoc;
-  if (restaurant.websiteTemplate || restaurant.websiteContent) {
+  // A restaurant switched to a hosted website before picking a template has
+  // always been served the default one; keep serving it.
+  if (restaurant.websiteTemplate || restaurant.websiteContent || restaurant.websiteMode === 'hosted') {
     return legacyToDoc(restaurant.websiteTemplate, restaurant.websiteContent, basicsOf(restaurant));
   }
   return null;
 }
+
+/** True once the owner has chosen a template or edited their site. */
+export const hasDesign = (r: Restaurant): boolean =>
+  Boolean(r.websiteDoc || r.websiteDraft || r.websiteTemplate || r.websiteContent);
 
 /** What the builder opens: the working copy, else what is live. */
 export const draftDoc = (restaurant: Restaurant): SiteDoc | null =>
