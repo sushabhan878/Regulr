@@ -1,28 +1,43 @@
 import type { Metadata } from 'next';
 import { SignupForm } from '@/components/landing/signup-form';
+import { Icon } from '@/components/ui/icon';
 import { brand } from '@/lib/brand';
 
 export const metadata: Metadata = { title: { absolute: `Get started · ${brand.name}` } };
 
 export default function SignupPage() {
   return (
-    <main className="mx-auto grid max-w-5xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[0.8fr_1.2fr]">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Get your restaurant online</h1>
-        <p className="mt-3 text-muted">
-          Tell us a little about your place. We set up your dashboard straight away and email you your login details.
-        </p>
-        <ul className="mt-6 space-y-3 text-[15px]">
-          {['No app for guests to install', 'Your menu, your prices, changed any time', 'Your customer list, yours to export'].map(
-            (line) => (
-              <li key={line} className="flex items-start gap-2">
-                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent" /> {line}
-              </li>
-            ),
-          )}
-        </ul>
+    <main className="relative px-5 pb-24 pt-32 sm:px-8 sm:pt-40">
+      <div className="lp-hero-bg" aria-hidden="true">
+        <span className="lp-orb lp-orb-2" />
+        <span className="lp-orb lp-orb-3" />
       </div>
-      <SignupForm />
+      <div className="mx-auto grid max-w-6xl gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
+        <div className="lp-fade">
+          <p className="lp-eyebrow">Get started</p>
+          <h1 className="lp-display mt-5 text-[clamp(2.4rem,5vw,4.2rem)]">
+            Get your restaurant <span className="lp-serif lp-grad">online.</span>
+          </h1>
+          <p className="mt-6 max-w-md text-[17px] leading-relaxed text-muted">
+            Tell us a little about your place. We set up your dashboard straight away and email you your login details.
+          </p>
+          <ul className="mt-9 space-y-4 text-[16px]">
+            {['No app for guests to install', 'Your menu, your prices, changed any time', 'Your customer list, yours to export'].map(
+              (line) => (
+                <li key={line} className="flex items-center gap-3">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg">
+                    <Icon name="check" size={13} strokeWidth={3.4} />
+                  </span>
+                  {line}
+                </li>
+              ),
+            )}
+          </ul>
+        </div>
+        <div className="lp-fade" style={{ '--d': '150ms' } as React.CSSProperties}>
+          <SignupForm />
+        </div>
+      </div>
     </main>
   );
 }
