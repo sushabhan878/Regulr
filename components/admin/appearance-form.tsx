@@ -1,9 +1,10 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/admin/client';
-import { THEMES, accentOverride, themeMeta } from '@/lib/theme';
+import { PREVIEW_APPLY, PREVIEW_READY, isSendableAccent } from '@/lib/appearance-preview';
+import { THEMES, themeMeta } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -11,10 +12,11 @@ import { Input } from '@/components/ui/field';
 import { useToast } from '@/components/ui/toast';
 import type { ThemeName } from '@/db/schema';
 import { ImageField } from './image-field';
+import { PhonePreview } from './phone-preview';
 
 export function AppearanceForm({
   initial,
-  restaurantName,
+  previewUrl,
 }: {
   initial: {
     theme: ThemeName;
@@ -22,7 +24,8 @@ export function AppearanceForm({
     logoUrl: string | null;
     coverUrl: string | null;
   };
-  restaurantName: string;
+  /** The guest app's address, shown live in the phone beside the form. */
+  previewUrl: string;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -32,6 +35,53 @@ export function AppearanceForm({
   const [coverUrl, setCoverUrl] = useState(initial.coverUrl ?? '');
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [previewKey, setPreviewKey] = useState(0);
+
+  // Show the unsaved choices in the phone. The guest page inside says when it
+  // is listening (on every load, including after a save reloads it), and is
+  // sent the current choices then and on every change. See
+  // lib/appearance-preview.ts.
+  const previewOrigin = useMemo(() => {
+    try {
+      return new URL(previewUrl).origin;
+    } catch {
+      return null;
+    }
+  }, [previewUrl]);
+  const frame = useRef<MessageEventSource | null>(null);
+  const choices = useRef({ theme, accent, logoUrl, coverUrl });
+  choices.current = { theme, accent, logoUrl, coverUrl };
+
+  const sendPreview = useCallback(() => {
+    const target = frame.current;
+    const c = choices.current;
+    // Half-typed hex: keep showing the last colour that parsed.
+    if (!target || !previewOrigin || !isSendableAccent(c.accent)) return;
+    (target as Window).postMessage(
+      {
+        type: PREVIEW_APPLY,
+        theme: c.theme,
+        accentColor: c.accent.trim() || null,
+        logoUrl: c.logoUrl || null,
+        coverUrl: c.coverUrl || null,
+      },
+      previewOrigin,
+    );
+  }, [previewOrigin]);
+
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== previewOrigin || e.data?.type !== PREVIEW_READY || !e.source) return;
+      frame.current = e.source;
+      sendPreview();
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [previewOrigin, sendPreview]);
+
+  useEffect(() => {
+    sendPreview();
+  }, [theme, accent, logoUrl, coverUrl, sendPreview]);
 
   const dirty =
     theme !== initial.theme ||
@@ -50,6 +100,7 @@ export function AppearanceForm({
         coverUrl: coverUrl || null,
       });
       toast('Appearance saved — guests see it on their next refresh');
+      setPreviewKey((k) => k + 1); // reload the phone with what was just saved
       router.refresh();
     } catch (err) {
       if (err instanceof ApiError) {
@@ -62,8 +113,8 @@ export function AppearanceForm({
   }
 
   return (
-    <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[1fr_320px]">
-      <div className="space-y-6">
+    <div className="p-4 sm:p-6 xl:grid xl:grid-cols-[minmax(0,48rem)_minmax(300px,1fr)] xl:items-start xl:gap-8">
+      <div className="max-w-3xl space-y-6">
         {/* Themes */}
         <section className="card p-4">
           <h2 className="text-[14.5px] font-bold uppercase tracking-wide text-muted">
@@ -183,126 +234,20 @@ export function AppearanceForm({
         </div>
       </div>
 
-      {/* Live preview */}
-      <aside className="lg:sticky lg:top-6 lg:h-fit">
-        <h2 className="mb-2 text-[14.5px] font-bold uppercase tracking-wide text-muted">
-          Live preview
-        </h2>
-        <ThemePreview
-          theme={theme}
-          accent={accent}
-          restaurantName={restaurantName}
-          logoUrl={logoUrl}
-          coverUrl={coverUrl}
-        />
-        <p className="mt-2 text-[13.5px] text-muted">
-          A rough idea of the Menu tab at 360px. Save to apply it for guests.
-        </p>
-      </aside>
-    </div>
-  );
-}
-
-function ThemePreview({
-  theme,
-  accent,
-  restaurantName,
-  logoUrl,
-  coverUrl,
-}: {
-  theme: ThemeName;
-  accent: string;
-  restaurantName: string;
-  logoUrl: string;
-  coverUrl: string;
-}) {
-  return (
-    <div
-      data-theme={theme}
-      style={accentOverride(accent || null)}
-      className="overflow-hidden rounded-[28px] border-[6px] border-border bg-bg text-fg shadow-card"
-    >
-      {coverUrl ? (
-        <img src={coverUrl} alt="" className="h-20 w-full object-cover" />
-      ) : (
-        <div className="h-20 w-full bg-surface-2" />
-      )}
-
-      <div className="-mt-6 px-3">
-        <div className="flex items-center gap-2">
-          {logoUrl ? (
-            <img
-              src={logoUrl}
-              alt=""
-              className="h-10 w-10 rounded-control border border-border object-cover"
-            />
-          ) : (
-            <span className="flex h-10 w-10 items-center justify-center rounded-control bg-accent text-accent-fg">
-              <Icon name="utensils" size={17} />
-            </span>
-          )}
-          <div className="min-w-0">
-            <p className="truncate font-heading text-[15.5px] font-bold">
-              {restaurantName}
-            </p>
-            <p className="text-[11px] text-muted">Table 4 · order from your seat</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-3 flex gap-1.5 px-3">
-        <span className="chip chip-active text-[11px]">Starters</span>
-        <span className="chip text-[11px]">Main Course</span>
-        <span className="chip text-[11px]">Breads</span>
-      </div>
-
-      <div className="mt-3 border-y border-border bg-surface-2 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted">
-        Starters
-      </div>
-
-      <div className="flex gap-2 border-b border-border p-3">
-        <div className="flex-1">
-          <div className="flex items-center gap-1">
-            <span className="inline-flex h-2.5 w-2.5 items-center justify-center rounded-[2px] border border-[rgb(22_128_74)]">
-              <span className="h-1 w-1 rounded-full bg-[rgb(22_128_74)]" />
-            </span>
-            <span className="rounded-pill bg-accent-soft px-1.5 text-[9px] font-bold text-accent">
-              BESTSELLER
-            </span>
-          </div>
-          <p className="mt-0.5 text-[13.5px] font-semibold">Paneer Tikka</p>
-          <p className="text-[13.5px] font-bold">₹289</p>
-          <p className="mt-0.5 text-[11px] leading-snug text-muted">
-            Char-grilled cottage cheese, mint chutney
+      {/* The real guest app in a phone, as on the Games page: beside the form
+          on wide screens and kept in view while it scrolls; under it on
+          narrower ones. */}
+      <aside className="mx-auto mt-10 max-w-[440px] xl:sticky xl:top-6 xl:mx-0 xl:mt-0 xl:max-w-none">
+        {dirty && (
+          <p className="mb-3 flex items-center gap-2 rounded-control bg-warning/10 px-3 py-2 text-[13px] font-medium text-warning">
+            <Icon name="info" size={14} />
+            Previewing unsaved changes. Save to show them to guests.
           </p>
+        )}
+        <div className="h-[680px] xl:h-[calc(100dvh-8rem)] xl:min-h-[560px]">
+          <PhonePreview src={previewUrl} title="Guest app preview" reloadKey={previewKey} />
         </div>
-        <div className="w-16 shrink-0">
-          <div className="h-12 w-full rounded-control bg-surface-2" />
-          <div className="mt-1 rounded-control border border-accent py-0.5 text-center text-[10px] font-bold text-accent">
-            ADD
-          </div>
-        </div>
-      </div>
-
-      <div className="p-3">
-        <div className="flex items-center justify-between rounded-control bg-accent px-3 py-2 text-accent-fg">
-          <span className="text-[11px] font-bold">2 items · ₹578</span>
-          <span className="text-[11px] font-bold">View cart →</span>
-        </div>
-      </div>
-
-      <div className="flex border-t border-border bg-surface">
-        {['Menu', 'Offers', 'Play Games'].map((label, i) => (
-          <span
-            key={label}
-            className={`flex-1 py-2 text-center text-[10px] font-semibold ${
-              i === 0 ? 'text-accent' : 'text-muted'
-            }`}
-          >
-            {label}
-          </span>
-        ))}
-      </div>
+      </aside>
     </div>
   );
 }

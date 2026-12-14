@@ -1,12 +1,13 @@
 /** Admin authentication: the session guard every admin route and page uses. */
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import type { NextResponse } from 'next/server';
+import { cache } from 'react';
 import type { Restaurant } from '@/db/schema';
 import { fail, unauthorized } from './api';
-import { requireRestaurantById, RestaurantGone } from './data/restaurant';
+import { getRestaurantById } from './data/restaurant';
 import { checkSession } from './data/session-check';
-import { hostServesSurface, requireSurface } from './data/tenant';
+import { hostServesSurface } from './data/tenant';
 import { ADMIN_COOKIE, verifyAdminToken, type AdminSession } from './session';
 
 /** Returns the admin session or null. Use in server components. */
@@ -76,23 +77,33 @@ export async function adminContext(options?: {
   /** Reject `staff`, who may work orders but not change settings or the menu. */
   write?: boolean;
 }): Promise<AdminContext> {
-  // Is this hostname even an admin address? For the platform's own hostnames
-  // middleware has already said yes; this is the same check for a custom
-  // domain, which middleware cannot resolve at the edge.
-  if (!(await hostServesSurface('admin'))) {
+  const session = await getAdminSession();
+
+  // The three lookups below are independent, and each is a cache read (or, on
+  // a miss, a query to a database on another continent), so they run at once
+  // rather than one after another. Nothing is handed out until every check
+  // below has passed, so fetching the restaurant early reveals nothing.
+  const [servesAdmin, state, restaurant] = await Promise.all([
+    // Is this hostname even an admin address? For the platform's own
+    // hostnames middleware has already said yes; this is the same check for a
+    // custom domain, which middleware cannot resolve at the edge.
+    hostServesSurface('admin'),
+    // The cookie is signed, but being signed only proves it was issued - not
+    // that the account still exists, is still on this team, or has not
+    // changed its password since. That is checked here, on a short cache.
+    session ? checkSession(session.sub, session.restaurantId) : null,
+    session ? getRestaurantById(session.restaurantId) : null,
+  ]);
+
+  if (!servesAdmin) {
     return {
       ok: false,
       response: fail(404, 'not_found', 'There is no dashboard at this address.'),
     };
   }
 
-  const session = await getAdminSession();
-  if (!session) return { ok: false, response: unauthorized() };
+  if (!session || !state) return { ok: false, response: unauthorized() };
 
-  // The cookie is signed, but being signed only proves it was issued - not
-  // that the account still exists, is still on this team, or has not changed
-  // its password since. That is checked here, on a short cache.
-  const state = await checkSession(session.sub, session.restaurantId);
   if (!state.valid || stale(session, state.passwordChangedAtMs)) {
     return { ok: false, response: unauthorized(REVOKED[revokedReason(state, session)]) };
   }
@@ -117,49 +128,52 @@ export async function adminContext(options?: {
     };
   }
 
-  try {
-    const restaurant = await requireRestaurantById(session.restaurantId);
-    return { ok: true, session: live, restaurant };
-  } catch (e) {
-    if (e instanceof RestaurantGone) {
-      return {
-        ok: false,
-        response: unauthorized('That restaurant is no longer available.'),
-      };
-    }
-    throw e;
+  // A session whose restaurant has been deleted or switched off since sign-in
+  // is treated as signed out rather than as a crash.
+  if (!restaurant || !restaurant.isActive) {
+    return {
+      ok: false,
+      response: unauthorized('That restaurant is no longer available.'),
+    };
   }
+  return { ok: true, session: live, restaurant };
 }
 
 /**
  * The same pairing for a server component. A page cannot return a response, so
  * a missing or stale session sends the owner to the sign-in form instead.
+ *
+ * Wrapped in React's per-request `cache`: the dashboard layout and the page
+ * below it both ask, and on a full page load they would otherwise each pay for
+ * the same lookups.
  */
-export async function adminPageContext(): Promise<{
+export const adminPageContext = cache(async function adminPageContext(): Promise<{
   session: AdminSession;
   restaurant: Restaurant;
 }> {
-  await requireSurface('admin');
-
   const session = await getAdminSession();
-  if (!session) redirect('/admin/login');
 
-  const state = await checkSession(session.sub, session.restaurantId);
+  // Independent lookups, run at once; see adminContext above.
+  const [servesAdmin, state, restaurant] = await Promise.all([
+    hostServesSurface('admin'),
+    session ? checkSession(session.sub, session.restaurantId) : null,
+    session ? getRestaurantById(session.restaurantId) : null,
+  ]);
+
+  // Renders the 404 page when the hostname is for the other site.
+  if (!servesAdmin) notFound();
+  if (!session || !state) redirect('/admin/login');
   if (!state.valid || stale(session, state.passwordChangedAtMs)) {
     redirect('/admin/login');
   }
+  if (!restaurant || !restaurant.isActive) redirect('/admin/login');
 
-  try {
-    return {
-      session: {
-        ...session,
-        role: state.role,
-        platform: state.isPlatformAdmin || undefined,
-      },
-      restaurant: await requireRestaurantById(session.restaurantId),
-    };
-  } catch (e) {
-    if (e instanceof RestaurantGone) redirect('/admin/login');
-    throw e;
-  }
-}
+  return {
+    session: {
+      ...session,
+      role: state.role,
+      platform: state.isPlatformAdmin || undefined,
+    },
+    restaurant,
+  };
+});

@@ -1,4 +1,5 @@
-import { and, count, eq, gte, inArray, or, sql } from 'drizzle-orm';
+import { unstable_cache } from 'next/cache';
+import { and, asc, count, eq, gte, inArray, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
   gamePlays,
@@ -8,6 +9,7 @@ import {
   type Customer,
   type Offer,
 } from '@/db/schema';
+import { TAGS } from '@/lib/cache';
 import { checkEligibility, type Ineligible } from '@/lib/offers';
 
 /**
@@ -194,3 +196,19 @@ export async function prizeWinCount(
     );
   return Number(rows[0]?.n ?? 0);
 }
+
+/**
+ * The offers the spin wheel may give away, for the dashboard's Games screen.
+ * Plain strings only, so the cache entry survives serialisation; cached under
+ * the offers tag, which every offer write already invalidates.
+ */
+export const getPrizeOffers = unstable_cache(
+  async (restaurantId: string): Promise<{ id: string; title: string; code: string | null }[]> =>
+    db
+      .select({ id: offers.id, title: offers.title, code: offers.code })
+      .from(offers)
+      .where(and(eq(offers.restaurantId, restaurantId), eq(offers.isPrize, true)))
+      .orderBy(asc(offers.title)),
+  ['prize-offers'],
+  { tags: [TAGS.offers], revalidate: 300 },
+);

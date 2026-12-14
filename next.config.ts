@@ -31,7 +31,14 @@ const csp = [
   // Narrow on purpose: the only URL an owner can save is a Google Maps embed
   // (see lib/validation.ts), and this is the header that makes that stick even
   // if that check were ever loosened.
-  "frame-src 'self' https://www.google.com https://maps.google.com",
+  //
+  // The dashboard's Games and Appearance screens frame the guest app in a
+  // phone. On a platform deployment that is a sibling subdomain
+  // (admin-x.example.com framing menu-x.example.com), so the platform's own
+  // subdomains are allowed here too - the other half of frame-ancestors below.
+  process.env.PLATFORM_DOMAIN
+    ? `frame-src 'self' https://www.google.com https://maps.google.com https://*.${process.env.PLATFORM_DOMAIN.replace(/^\.+/, '')}`
+    : "frame-src 'self' https://www.google.com https://maps.google.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -64,6 +71,15 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: __dirname,
   reactStrictMode: true,
   poweredByHeader: false,
+  // Resolve metadata with the page instead of streaming it in afterwards.
+  //
+  // Streamed metadata puts a Suspense boundary in every navigation. When it
+  // resolves, React's 300 ms reveal throttle starts again, so a dashboard
+  // screen whose data took longer than that sat on its skeleton for another
+  // ~300 ms after the data had arrived. The metadata here is one cached
+  // restaurant read the page needs anyway, so there is nothing to gain from
+  // streaming it. (`/.*/` is Next's documented switch for turning it off.)
+  htmlLimitedBots: /.*/,
   images: {
     formats: ['image/webp'],
     remotePatterns: [

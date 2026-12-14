@@ -54,3 +54,20 @@ export async function getMenuItemsByIds(restaurantId: string, ids: string[]) {
     );
   return new Map(rows.map((r) => [r.id, r]));
 }
+
+/**
+ * Every dish's id and name, for the dashboard's pickers (an offer's free
+ * item). Cached under the menu tag, which every dish write already
+ * invalidates, so opening the Offers screen costs a cache read rather than a
+ * trip to the database.
+ */
+export const getMenuItemNames = unstable_cache(
+  async (restaurantId: string): Promise<{ id: string; name: string }[]> =>
+    db
+      .select({ id: menuItems.id, name: menuItems.name })
+      .from(menuItems)
+      .where(eq(menuItems.restaurantId, restaurantId))
+      .orderBy(asc(menuItems.name)),
+  ['menu-item-names'],
+  { tags: [TAGS.menu], revalidate: 300 },
+);

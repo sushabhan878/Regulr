@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/icon';
+import { PREVIEW_APPLIED } from '@/lib/appearance-preview';
 import { cn } from '@/lib/utils';
 
 /**
@@ -70,6 +71,18 @@ export function PhonePreview({
   const markLoaded = useCallback(() => {
     setLoading(false);
     setBar(readPageColours(frame.current) ?? { bg: '#ffffff', fg: '#000000' });
+  }, []);
+
+  // The page inside reports its new background after the Appearance screen
+  // restyles it, which works across origins where reading it cannot.
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== frame.current?.contentWindow || e.data?.type !== PREVIEW_APPLIED) return;
+      const next = typeof e.data.background === 'string' ? barFor(e.data.background) : null;
+      if (next) setBar(next);
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
   }, []);
 
   useEffect(() => {
@@ -222,15 +235,19 @@ function readPageColours(
   try {
     const doc = el?.contentDocument;
     if (!doc?.body) return null;
-    const bg = getComputedStyle(doc.body).backgroundColor;
-    const m = bg.match(/\d+(\.\d+)?/g);
-    if (!m || m.length < 3 || (m.length > 3 && Number(m[3]) === 0)) return null;
-    const [r, g, b] = m.slice(0, 3).map(Number);
-    const light = 0.2126 * r + 0.7152 * g + 0.0722 * b > 140;
-    return { bg, fg: light ? '#000000' : '#ffffff' };
+    return barFor(getComputedStyle(doc.body).backgroundColor);
   } catch {
     return null;
   }
+}
+
+/** A computed background colour, and a status-bar text colour that reads on it. */
+function barFor(bg: string): { bg: string; fg: string } | null {
+  const m = bg.match(/\d+(\.\d+)?/g);
+  if (!m || m.length < 3 || (m.length > 3 && Number(m[3]) === 0)) return null;
+  const [r, g, b] = m.slice(0, 3).map(Number);
+  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b > 140;
+  return { bg, fg: light ? '#000000' : '#ffffff' };
 }
 
 function SignalIcon() {

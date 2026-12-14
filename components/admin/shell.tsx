@@ -1,8 +1,9 @@
 'use client';
 
-import Link from 'next/link';
+import Link, { useLinkStatus } from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { warmScreen } from '@/lib/admin/client';
 import { cn } from '@/lib/utils';
 import { Icon, type IconName } from '@/components/ui/icon';
 
@@ -14,9 +15,9 @@ const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: '/admin/customers', label: 'Customers', icon: 'users' },
   { href: '/admin/tables', label: 'Tables & QR', icon: 'qr' },
   { href: '/admin/appearance', label: 'Appearance', icon: 'palette' },
-  { href: '/admin/website', label: 'Customize your website', icon: 'external-link' },
   { href: '/admin/games', label: 'Games', icon: 'gamepad' },
   { href: '/admin/profile', label: 'Profile', icon: 'store' },
+  { href: '/admin/website', label: 'Customize your website', icon: 'external-link' },
 ];
 
 export type ShellRestaurant = { id: string; name: string };
@@ -49,8 +50,15 @@ export function AdminShell({
   const [drawer, setDrawer] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
+  // The tab just clicked, highlighted at once rather than when the new screen
+  // arrives. Cleared once the address has caught up (or the click led
+  // nowhere new), so the pathname stays the source of truth.
+  const [clicked, setClicked] = useState<string | null>(null);
+  useEffect(() => setClicked(null), [pathname]);
+
+  const current = clicked ?? pathname;
   const isActive = (href: string) =>
-    pathname === href || (href !== '/admin' && pathname.startsWith(`${href}/`));
+    current === href || (href !== '/admin' && current.startsWith(`${href}/`));
 
   async function signOut() {
     setSigningOut(true);
@@ -64,15 +72,23 @@ export function AdminShell({
         <Link
           key={item.href}
           href={item.href}
-          onClick={() => setDrawer(false)}
+          onClick={(e) => {
+            setDrawer(false);
+            // A modified click opens a new tab; this one is not navigating.
+            if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) && e.button === 0) {
+              setClicked(item.href);
+              if (item.href !== pathname) warmScreen(item.href);
+            }
+          }}
           aria-current={isActive(item.href) ? 'page' : undefined}
           className={cn(
-            'flex items-center gap-2.5 rounded-control px-3 py-2.5 text-[15px] font-medium',
+            'relative flex items-center gap-2.5 rounded-control px-3 py-2.5 text-[15px] font-medium',
             isActive(item.href)
               ? 'bg-accent text-accent-fg'
               : 'text-muted hover:bg-surface-2 hover:text-fg',
           )}
         >
+          <PendingDot />
           <Icon name={item.icon} size={17} />
           <span className="flex-1">{item.label}</span>
           {item.href === '/admin/orders' && openOrders > 0 && (
@@ -195,6 +211,24 @@ export function AdminShell({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * A small pulsing dot on a tab whose screen is still on its way. Usually the
+ * section's skeleton appears first and this never shows; it covers the case
+ * where the click beats the prefetch, so the click is never met with nothing.
+ */
+function PendingDot() {
+  const { pending } = useLinkStatus();
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'absolute left-1 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-pill bg-current transition-opacity',
+        pending ? 'animate-pulse opacity-80' : 'opacity-0',
+      )}
+    />
   );
 }
 

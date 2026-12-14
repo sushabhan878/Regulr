@@ -1,8 +1,6 @@
-import { and, asc, eq } from 'drizzle-orm';
-import { db } from '@/db';
-import { offers } from '@/db/schema';
 import { GamesForm } from '@/components/admin/games-form';
 import { PageTitle } from '@/components/admin/page-title';
+import { getPrizeOffers } from '@/lib/data/offers';
 import { gamesConfig } from '@/lib/data/restaurant';
 import { adminPageContext } from '@/lib/auth';
 import { siteUrls } from '@/lib/data/urls';
@@ -12,11 +10,7 @@ export const dynamic = 'force-dynamic';
 export default async function GamesAdminPage() {
   const { restaurant } = await adminPageContext();
   const [prizeOffers, urls] = await Promise.all([
-    db
-    .select({ id: offers.id, title: offers.title, code: offers.code })
-    .from(offers)
-    .where(and(eq(offers.restaurantId, restaurant.id), eq(offers.isPrize, true)))
-    .orderBy(asc(offers.title)),
+    getPrizeOffers(restaurant.id),
     siteUrls({ restaurantId: restaurant.id, slug: restaurant.slug }),
   ]);
 

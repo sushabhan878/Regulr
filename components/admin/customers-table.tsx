@@ -55,9 +55,11 @@ export function CustomersTable({ currency }: { currency: string }) {
   }, [query, birthdaysOnly, toast]);
 
   useEffect(() => {
-    const t = setTimeout(load, 250);
+    // Wait for a pause in typing before searching, but not for the first,
+    // unfiltered load: that one should start the moment the screen opens.
+    const t = setTimeout(load, query.trim() ? 250 : 0);
     return () => clearTimeout(t);
-  }, [load]);
+  }, [load, query]);
 
   async function erase(customer: Customer) {
     if (

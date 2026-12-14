@@ -1,19 +1,13 @@
-import { asc, eq } from 'drizzle-orm';
-import { db } from '@/db';
-import { menuItems } from '@/db/schema';
 import { OffersManager } from '@/components/admin/offers-manager';
 import { PageTitle } from '@/components/admin/page-title';
 import { adminPageContext } from '@/lib/auth';
+import { getMenuItemNames } from '@/lib/data/menu';
 
 export const dynamic = 'force-dynamic';
 
 export default async function OffersAdminPage() {
   const { restaurant } = await adminPageContext();
-  const items = await db
-    .select({ id: menuItems.id, name: menuItems.name })
-    .from(menuItems)
-    .where(eq(menuItems.restaurantId, restaurant.id))
-    .orderBy(asc(menuItems.name));
+  const items = await getMenuItemNames(restaurant.id);
 
   return (
     <>
