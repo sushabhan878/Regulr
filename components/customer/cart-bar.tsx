@@ -21,27 +21,27 @@ export function CartBar({ currency }: { currency: string }) {
   if (hidden) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom))] z-40 px-3">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(74px+env(safe-area-inset-bottom))] z-40 px-3">
       <Link
         href="/cart"
-        className="pointer-events-auto mx-auto flex max-w-app items-center justify-between gap-3 rounded-control bg-accent px-4 py-3 text-accent-fg shadow-float active:scale-[0.99]"
+        className="pointer-events-auto mx-auto flex max-w-app animate-slide-up items-center justify-between gap-3 rounded-pill bg-accent py-2.5 pl-2.5 pr-5 text-accent-fg shadow-float transition-transform active:scale-[0.98]"
       >
-        <span className="flex items-center gap-2.5">
-          <span className="relative flex h-8 w-8 items-center justify-center rounded-pill bg-black/15">
-            <Icon name="cart" size={17} />
+        <span className="flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-pill bg-black/15 text-[14px] font-bold tabular-nums">
+            {count}
           </span>
           <span className="text-left leading-tight">
-            <span className="block text-[11px] opacity-85">
-              {count} item{count === 1 ? '' : 's'}
+            <span className="block text-[11px] font-medium opacity-85">
+              {count} item{count === 1 ? '' : 's'} added
             </span>
-            <span className="block text-[15px] font-bold">
+            <span className="block text-[16px] font-bold tabular-nums">
               {formatMoney(subtotal, currency)}
             </span>
           </span>
         </span>
-        <span className="flex items-center gap-1 text-sm font-bold">
+        <span className="flex items-center gap-1.5 text-[15px] font-bold">
           View cart
-          <Icon name="arrow-right" size={16} />
+          <Icon name="arrow-right" size={17} />
         </span>
       </Link>
     </div>

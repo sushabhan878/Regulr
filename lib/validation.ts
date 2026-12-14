@@ -42,7 +42,8 @@ export const otpVerifySchema = z.object({
   mobile: mobileSchema,
   code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code'),
   name: z.string().trim().min(2, 'Enter your name').max(80),
-  dob: dobSchema,
+  /** Optional: only used for the birthday offer. */
+  dob: dobSchema.optional().nullable(),
   consent: z.literal(true, {
     error: 'Please accept the privacy notice',
   }),
@@ -60,6 +61,11 @@ export const createOrderSchema = z.object({
   offerCode: z.string().trim().max(32).optional().nullable(),
   offerId: uuid.optional().nullable(),
   note: z.string().trim().max(240).optional().nullable(),
+  /**
+   * Where the bill goes, for a guest verified before emails were collected.
+   * Ignored when the guest already has an email on file.
+   */
+  email: z.string().trim().toLowerCase().email('Enter a valid email address').max(200).optional().nullable(),
 });
 
 export const quoteSchema = z.object({

@@ -53,6 +53,7 @@ export default async function OrderPage({
         items: order.items,
         currency: restaurant.currency,
       }}
+      billEmail={guest.email}
     />
   );
 }

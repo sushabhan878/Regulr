@@ -1,4 +1,8 @@
 import { cookies } from 'next/headers';
+import { after } from 'next/server';
+import { eq } from 'drizzle-orm';
+import { db } from '@/db';
+import { customers } from '@/db/schema';
 import { badRequest, handler, notFound, ok, parseBody, tooMany, unauthorized } from '@/lib/api';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
 import { getDeviceId, getGuest, getTableByToken } from '@/lib/data/guest';
@@ -8,10 +12,15 @@ import {
   prizeWinCount,
   redemptionCount,
 } from '@/lib/data/offers';
-import { createOrder, OfferUnavailable } from '@/lib/data/orders';
+import { createOrder, getOrderDetail, OfferUnavailable } from '@/lib/data/orders';
+import { siteUrls } from '@/lib/data/urls';
+import { billEmail } from '@/lib/bill-email';
+import { sendEmail } from '@/lib/email';
+import { maskEmail } from '@/lib/utils';
 import { getRestaurant } from '@/lib/data/restaurant';
 import { INELIGIBLE_MESSAGES, checkEligibility } from '@/lib/offers';
 import { TABLE_COOKIE } from '@/lib/session';
+import type { Restaurant } from '@/db/schema';
 import { createOrderSchema } from '@/lib/validation';
 
 export const dynamic = 'force-dynamic';
@@ -144,6 +153,27 @@ export const POST = handler(async (req: Request) => {
     throw e;
   }
 
+  /* ------------------------------- bill --------------------------------- */
+
+  // A guest verified before emails were collected has none on file: the
+  // address they typed at checkout becomes theirs. One already on file is
+  // never replaced from here - it is where their sign-in codes go.
+  let billTo = guest.email;
+  if (!billTo && data.email) {
+    billTo = data.email;
+    await db
+      .update(customers)
+      .set({ email: data.email, updatedAt: new Date() })
+      .where(eq(customers.id, guest.id));
+  }
+
+  // After the response: the guest should not wait on the mail provider, and
+  // a failed send must not look like a failed order.
+  if (billTo) {
+    const to = billTo;
+    after(() => sendBill(r, order.id, to, guest.name));
+  }
+
   return ok(
     {
       id: order.id,
@@ -154,7 +184,52 @@ export const POST = handler(async (req: Request) => {
       tax: order.tax,
       total: order.total,
       tableNumber: table?.number ?? null,
+      /** Masked: where the bill is being emailed, if anywhere. */
+      billSentTo: billTo ? maskEmail(billTo) : null,
     },
     { status: 201 },
   );
 });
+
+async function sendBill(r: Restaurant, orderId: string, to: string, guestName: string) {
+  try {
+    const detail = await getOrderDetail(r.id, orderId);
+    if (!detail) return;
+    const urls = await siteUrls({ restaurantId: r.id, slug: r.slug }).catch(() => null);
+    const result = await sendEmail(
+      billEmail({
+        to,
+        guestName,
+        restaurant: {
+          name: r.name,
+          address: r.address,
+          phone: r.phone,
+          currency: r.currency,
+          taxPercent: r.taxPercent,
+        },
+        order: {
+          orderNumber: detail.orderNumber,
+          createdAt: detail.createdAt,
+          subtotal: detail.subtotal,
+          discount: detail.discount,
+          tax: detail.tax,
+          total: detail.total,
+          note: detail.note,
+          offerTitle: detail.offerTitle,
+          tableLabel:
+            detail.tableLabel ?? (detail.tableNumber ? `Table ${detail.tableNumber}` : null),
+          items: detail.items.map((i) => ({
+            name: i.nameSnapshot,
+            price: i.priceSnapshot,
+            quantity: i.quantity,
+            note: i.note,
+          })),
+        },
+        orderUrl: urls ? `${urls.menu.replace(/\/$/, '')}/order/${orderId}` : null,
+      }),
+    );
+    if (!result.ok) console.error(`[bill] not sent for order ${orderId}: ${result.detail ?? 'unknown'}`);
+  } catch (err) {
+    console.error(`[bill] failed for order ${orderId}`, err);
+  }
+}

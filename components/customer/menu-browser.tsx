@@ -24,6 +24,7 @@ export function MenuBrowser({
   const [open, setOpen] = useState<MenuItem | null>(null);
 
   const chipsRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
   const searching = query.trim().length > 0;
 
@@ -81,7 +82,8 @@ export function MenuBrowser({
     setActiveCat(id);
     const el = sectionRefs.current[id];
     if (!el) return;
-    const y = el.getBoundingClientRect().top + window.scrollY - 118;
+    const offset = (barRef.current?.offsetHeight ?? 110) + 8;
+    const y = el.getBoundingClientRect().top + window.scrollY - offset;
     window.scrollTo({ top: y, behavior: 'smooth' });
   };
 
@@ -90,7 +92,10 @@ export function MenuBrowser({
   return (
     <>
       {/* Search + diet filter */}
-      <div className="sticky top-0 z-20 border-b border-border bg-bg/95 backdrop-blur">
+      <div
+        ref={barRef}
+        className="sticky top-0 z-20 mt-2 border-b border-border/60 bg-bg/90 backdrop-blur-xl"
+      >
         <div className="flex items-center gap-2 px-4 pt-3">
           <div className="relative flex-1">
             <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">
@@ -102,7 +107,7 @@ export function MenuBrowser({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search the menu"
               aria-label="Search the menu"
-              className="field py-2.5 pl-10 pr-9"
+              className="field rounded-pill border-transparent bg-surface py-2.5 pl-10 pr-9 shadow-card"
             />
             {searching && (
               <button
@@ -122,7 +127,7 @@ export function MenuBrowser({
             ref={chipsRef}
             role="tablist"
             aria-label="Menu categories"
-            className="hide-scrollbar flex items-center gap-2 overflow-x-auto overscroll-x-contain px-4 py-3"
+            className="hide-scrollbar flex items-center gap-2 overflow-x-auto overscroll-x-contain px-4 pb-3 pt-2.5"
           >
             {categories.map((c) => (
               <button
@@ -131,7 +136,12 @@ export function MenuBrowser({
                 role="tab"
                 aria-selected={activeCat === c.id}
                 onClick={() => jumpTo(c.id)}
-                className={cn('chip tap', activeCat === c.id && 'chip-active')}
+                className={cn(
+                  'inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-pill border px-4 text-[13px] font-semibold transition-colors active:scale-[0.97]',
+                  activeCat === c.id
+                    ? 'border-transparent bg-accent text-accent-fg shadow-glow'
+                    : 'border-border bg-surface text-muted',
+                )}
               >
                 {c.name}
               </button>
@@ -154,7 +164,7 @@ export function MenuBrowser({
       ) : (
         <div className="pb-6">
           {searching && (
-            <p className="px-4 pt-3 text-[13px] text-muted">
+            <p className="px-4 pt-4 text-[13px] text-muted">
               {totalShown} result{totalShown === 1 ? '' : 's'}
             </p>
           )}
@@ -166,25 +176,27 @@ export function MenuBrowser({
                 sectionRefs.current[c.id] = el;
               }}
               aria-labelledby={`cat-${c.id}`}
-              className="scroll-mt-32"
+              className="scroll-mt-32 px-4 pt-6"
             >
               <h2
                 id={`cat-${c.id}`}
-                className="bg-surface-2 px-4 py-2 text-[12px] font-bold uppercase tracking-[0.08em] text-muted"
+                className="mb-3 flex items-baseline gap-2 text-[20px] font-bold leading-tight"
               >
                 {c.name}
-                <span className="ml-1.5 font-medium normal-case tracking-normal opacity-70">
-                  ({c.items.length})
+                <span className="font-body text-[13px] font-medium text-muted">
+                  {c.items.length} item{c.items.length === 1 ? '' : 's'}
                 </span>
               </h2>
-              {c.items.map((item) => (
-                <ItemCard
-                  key={item.id}
-                  item={item}
-                  currency={currency}
-                  onOpen={() => setOpen(item)}
-                />
-              ))}
+              <div className="space-y-3">
+                {c.items.map((item) => (
+                  <ItemCard
+                    key={item.id}
+                    item={item}
+                    currency={currency}
+                    onOpen={() => setOpen(item)}
+                  />
+                ))}
+              </div>
             </section>
           ))}
         </div>
@@ -218,7 +230,7 @@ function DietToggle({
       onClick={() => onChange(next[value])}
       aria-label={`Diet filter: ${label[value]}. Tap to change.`}
       className={cn(
-        'tap flex h-[46px] shrink-0 items-center gap-1.5 rounded-control border bg-surface px-3 text-[13px] font-semibold',
+        'tap flex h-[46px] shrink-0 items-center gap-1.5 rounded-pill border bg-surface px-3.5 text-[13px] font-semibold shadow-card',
         colour[value],
       )}
     >

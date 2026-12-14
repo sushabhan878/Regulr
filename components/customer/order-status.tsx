@@ -30,7 +30,13 @@ const FLOW: { status: OrderStatus; label: string; hint: string }[] = [
   { status: 'served', label: 'Served', hint: 'Enjoy your meal' },
 ];
 
-export function OrderStatusView({ initial }: { initial: OrderPayload }) {
+export function OrderStatusView({
+  initial,
+  billEmail,
+}: {
+  initial: OrderPayload;
+  billEmail?: string | null;
+}) {
   const [order, setOrder] = useState(initial);
 
   // Poll while the order is still open. Stops once served or cancelled.
@@ -69,6 +75,14 @@ export function OrderStatusView({ initial }: { initial: OrderPayload }) {
           {order.tableNumber ? ` · Table ${order.tableNumber}` : ''} ·{' '}
           {formatTime(order.createdAt)}
         </p>
+        {billEmail && !cancelled && (
+          <p className="mx-auto mt-3 inline-flex max-w-full items-center gap-2 rounded-pill bg-surface-2 px-3.5 py-1.5 text-[12.5px] text-muted">
+            <Icon name="note" size={14} className="shrink-0" />
+            <span className="truncate">
+              Bill emailed to <b className="font-semibold text-fg">{billEmail}</b>
+            </span>
+          </p>
+        )}
       </section>
 
       {!cancelled && (
@@ -113,7 +127,7 @@ export function OrderStatusView({ initial }: { initial: OrderPayload }) {
         </ol>
       )}
 
-      <section className="card mx-4 mt-2 overflow-hidden">
+      <section className="mx-4 mt-2 overflow-hidden rounded-card border border-border bg-surface shadow-card">
         <h2 className="border-b border-border px-4 py-3 text-[13px] font-bold uppercase tracking-wide text-muted">
           Your order
         </h2>
@@ -168,10 +182,10 @@ export function OrderStatusView({ initial }: { initial: OrderPayload }) {
       )}
 
       <div className="mt-6 flex gap-2 px-4">
-        <Link href="/" className="btn-secondary flex-1">
+        <Link href="/" className="btn-secondary flex-1 rounded-pill">
           Order more
         </Link>
-        <Link href="/games" className="btn-primary flex-1">
+        <Link href="/games" className="btn-primary flex-1 rounded-pill">
           <Icon name="gamepad" size={16} /> Play while you wait
         </Link>
       </div>

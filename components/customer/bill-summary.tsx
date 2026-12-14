@@ -21,9 +21,12 @@ export function BillSummary({
   const total = quote?.total ?? fallbackSubtotal;
 
   return (
-    <section className="card mx-4 mt-4 p-4" aria-label="Bill">
-      <h2 className="mb-3 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wide text-muted">
-        Bill details
+    <section
+      className="mx-4 mt-6 rounded-card border border-border bg-surface p-4 shadow-card"
+      aria-label="Bill"
+    >
+      <h2 className="mb-2 flex items-center gap-2 text-[15px] font-bold">
+        Bill summary
         {loading && <Spinner className="h-3.5 w-3.5" />}
       </h2>
 
@@ -41,15 +44,15 @@ export function BillSummary({
         <Row label={`Taxes (${quote.taxPercent}%)`} value={formatMoney(tax, currency)} />
       )}
 
-      <div className="mt-3 flex items-baseline justify-between border-t border-border pt-3">
+      <div className="mt-3 flex items-baseline justify-between border-t border-dashed border-border pt-3">
         <span className="text-[15px] font-bold">To pay</span>
-        <span className="text-lg font-bold tabular-nums">
+        <span className="text-[19px] font-bold tabular-nums">
           {formatMoney(total, currency)}
         </span>
       </div>
 
-      <p className="mt-2 text-[12px] text-muted">
-        Pay at the counter or to your steward after the meal.
+      <p className="mt-1.5 text-[12px] text-muted">
+        Pay at the counter or to your server after the meal.
       </p>
     </section>
   );
@@ -65,7 +68,7 @@ function Row({
   tone?: 'success';
 }) {
   return (
-    <div className="flex items-baseline justify-between py-1 text-[14px]">
+    <div className="flex items-baseline justify-between py-1.5 text-[14px]">
       <span className={tone === 'success' ? 'text-success' : 'text-muted'}>
         {label}
       </span>

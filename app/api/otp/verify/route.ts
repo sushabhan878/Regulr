@@ -53,7 +53,8 @@ export const POST = handler(async (req: Request) => {
           .update(customers)
           .set({
             name: data.name,
-            dob: data.dob,
+            // Left as it was when the guest skips the optional birthday.
+            dob: data.dob ?? existing.dob,
             // The first verified email sticks; later codes go to it.
             email: existing.email ?? result.email,
             mobileVerifiedAt: now,
@@ -70,7 +71,7 @@ export const POST = handler(async (req: Request) => {
             name: data.name,
             mobile: data.mobile,
             email: result.email,
-            dob: data.dob,
+            dob: data.dob ?? null,
             mobileVerifiedAt: now,
             marketingConsent: true,
           })

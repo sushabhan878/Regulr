@@ -35,6 +35,7 @@ export default async function CheckoutPage() {
             ? {
                 name: guest.name,
                 mobile: guest.mobile,
+                email: guest.email,
                 dob: guest.dob,
                 verified: !!guest.mobileVerifiedAt,
                 visitCount: guest.visitCount,

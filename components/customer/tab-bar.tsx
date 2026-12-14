@@ -9,19 +9,22 @@ import { useCart } from './cart-provider';
 const TABS: { href: string; label: string; icon: IconName }[] = [
   { href: '/', label: 'Menu', icon: 'utensils' },
   { href: '/offers', label: 'Offers', icon: 'tag' },
-  { href: '/games', label: 'Play Games', icon: 'gamepad' },
+  { href: '/games', label: 'Games', icon: 'gamepad' },
 ];
 
+/** Hidden in the cart and at checkout, which carry their own bottom action. */
 export function TabBar() {
   const pathname = usePathname();
   const { count } = useCart();
 
+  if (pathname.startsWith('/cart') || pathname.startsWith('/checkout')) return null;
+
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
     >
-      <ul className="mx-auto flex max-w-app items-stretch">
+      <ul className="mx-auto flex max-w-app items-stretch px-2">
         {TABS.map((tab) => {
           const active =
             tab.href === '/' ? pathname === '/' : pathname.startsWith(tab.href);
@@ -31,14 +34,19 @@ export function TabBar() {
                 href={tab.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex min-h-[60px] flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold',
+                  'flex min-h-[62px] flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors',
                   active ? 'text-accent' : 'text-muted',
                 )}
               >
-                <span className="relative">
-                  <Icon name={tab.icon} size={22} strokeWidth={active ? 2.4 : 1.9} />
+                <span
+                  className={cn(
+                    'relative flex h-8 w-14 items-center justify-center rounded-pill transition-colors',
+                    active && 'bg-accent-soft',
+                  )}
+                >
+                  <Icon name={tab.icon} size={21} strokeWidth={active ? 2.3 : 1.9} />
                   {tab.href === '/' && count > 0 && (
-                    <span className="absolute -right-2.5 -top-1.5 min-w-[16px] rounded-pill bg-accent px-1 text-[10px] leading-4 text-accent-fg">
+                    <span className="absolute -top-1 right-1.5 min-w-[17px] rounded-pill bg-accent px-1 text-center text-[10px] font-bold leading-[17px] text-accent-fg ring-2 ring-surface">
                       {count}
                     </span>
                   )}
