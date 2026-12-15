@@ -18,8 +18,8 @@ export function Button({ variant = 'primary', size = 'md', loading, className, c
       className={clsx(
         'inline-flex items-center justify-center gap-1.5 rounded-control font-semibold transition disabled:pointer-events-none disabled:opacity-50',
         size === 'sm' ? 'px-3 py-1.5 text-[13.5px]' : 'px-4 py-2.5 text-[15px]',
-        variant === 'primary' && 'bg-accent text-white hover:bg-accent/90',
-        variant === 'secondary' && 'border border-line bg-white hover:bg-canvas',
+        variant === 'primary' && 'bg-accent text-accent-ink hover:bg-accent/90',
+        variant === 'secondary' && 'border border-line bg-surface hover:bg-white/5',
         variant === 'ghost' && 'text-accent hover:bg-accent-soft',
         variant === 'danger' && 'bg-bad text-white hover:bg-bad/90',
         className,
@@ -62,10 +62,10 @@ export function Badge({ tone = 'neutral', children }: { tone?: 'neutral' | 'good
     <span
       className={clsx(
         'inline-flex items-center rounded-full px-2 py-0.5 text-[11.5px] font-semibold leading-5',
-        tone === 'neutral' && 'bg-canvas text-muted',
-        tone === 'good' && 'bg-good/10 text-good',
-        tone === 'warn' && 'bg-warn/10 text-warn',
-        tone === 'bad' && 'bg-bad/10 text-bad',
+        tone === 'neutral' && 'bg-white/[0.07] text-muted',
+        tone === 'good' && 'bg-good/15 text-good',
+        tone === 'warn' && 'bg-warn/15 text-warn',
+        tone === 'bad' && 'bg-bad/15 text-bad',
         tone === 'accent' && 'bg-accent-soft text-accent',
       )}
     >
@@ -114,11 +114,11 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className="relative z-10 flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-card bg-white shadow-float outline-none sm:rounded-card"
+        className="relative z-10 flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-card border border-line bg-surface shadow-float outline-none sm:rounded-card"
       >
         <header className="flex items-center justify-between border-b border-line px-5 py-4">
           <h2 className="text-base font-bold">{title}</h2>
-          <button onClick={onClose} aria-label="Close" className="rounded-control px-2 py-1 text-muted hover:bg-canvas">
+          <button onClick={onClose} aria-label="Close" className="rounded-control px-2 py-1 text-muted hover:bg-white/5">
             ✕
           </button>
         </header>
@@ -149,7 +149,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {items.map((t) => (
           <div
             key={t.id}
-            className={clsx('rounded-control px-4 py-2.5 text-[14px] font-medium text-white shadow-float', t.tone === 'good' ? 'bg-ink' : 'bg-bad')}
+            className={clsx('rounded-control px-4 py-2.5 text-[14px] font-semibold shadow-float', t.tone === 'good' ? 'bg-ink text-canvas' : 'bg-bad text-white')}
           >
             {t.message}
           </div>

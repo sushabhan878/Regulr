@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import { AuthFrame } from '@/components/admin/auth-frame';
 import { LoginForm } from '@/components/admin/login-form';
+import { getRestaurant } from '@/lib/data/restaurant';
 import { requireSurface } from '@/lib/data/tenant';
 
 export const metadata: Metadata = { title: 'Sign in' };
@@ -12,11 +14,13 @@ export default async function AdminLoginPage() {
   // domain connected as a guest menu must not show a sign-in form.
   await requireSurface('admin');
 
+  const restaurant = await getRestaurant().catch(() => null);
+
   return (
-    <div className="flex min-h-dvh items-center justify-center px-4 py-10">
+    <AuthFrame restaurantName={restaurant?.name}>
       <Suspense fallback={null}>
-        <LoginForm />
+        <LoginForm restaurantName={restaurant?.name ?? null} />
       </Suspense>
-    </div>
+    </AuthFrame>
   );
 }

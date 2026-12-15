@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { LandingMotion } from '@/components/landing/motion';
-import { Icon } from '@/components/ui/icon';
+import { BrandMark } from '@/components/ui/brand-mark';
 import { brand } from '@/lib/brand';
 import { landingAllowedHere, landingHref } from '@/lib/platform/landing';
 // Only this route loads these, so the guest app keeps its system-font budget.
@@ -62,9 +62,7 @@ export default async function LandingLayout({ children }: { children: React.Reac
       <header className="lp-nav">
         <div className="lp-nav-in">
           <Link href={home} className="flex items-center gap-2.5 font-heading text-[19px] font-bold tracking-tight">
-            <span className="lp-logo-mark">
-              <Icon name="qr" size={17} strokeWidth={2.4} />
-            </span>
+            <BrandMark size={32} />
             {brand.name}
           </Link>
           <nav className="mx-auto hidden items-center gap-7 md:flex">
@@ -86,9 +84,7 @@ export default async function LandingLayout({ children }: { children: React.Reac
         <div className="mx-auto flex max-w-7xl flex-col gap-8 px-5 pb-10 pt-14 sm:px-8 md:flex-row md:items-start md:justify-between">
           <div className="max-w-sm">
             <Link href={home} className="flex items-center gap-2.5 font-heading text-[19px] font-bold tracking-tight">
-              <span className="lp-logo-mark">
-                <Icon name="qr" size={17} strokeWidth={2.4} />
-              </span>
+              <BrandMark size={32} />
               {brand.name}
             </Link>
             <p className="mt-4 text-[15px] leading-relaxed text-muted">

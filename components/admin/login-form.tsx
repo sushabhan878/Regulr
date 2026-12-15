@@ -13,7 +13,7 @@ type LoginResult =
   | { status: 'signed_in' }
   | { status: 'choose_restaurant'; restaurants: Choice[] };
 
-export function LoginForm() {
+export function LoginForm({ restaurantName = null }: { restaurantName?: string | null }) {
   const params = useSearchParams();
   const next = params.get('next') ?? '/admin';
 
@@ -60,9 +60,9 @@ export function LoginForm() {
 
   if (choices) {
     return (
-      <div className="w-full max-w-sm">
-        <div className="card p-6">
-          <h1 className="text-xl font-bold">Which restaurant?</h1>
+      <div className="w-full">
+        <div className="auth-card">
+          <h1>Which restaurant?</h1>
           <p className="mt-1 text-[14.5px] text-muted">
             Your account manages {choices.length} of them. You can switch at any
             time from the dashboard.
@@ -123,19 +123,17 @@ export function LoginForm() {
         e.preventDefault();
         void attempt();
       }}
-      className="w-full max-w-sm"
+      className="w-full"
     >
-      <div className="card p-6">
-        <span className="flex h-11 w-11 items-center justify-center rounded-control bg-accent text-accent-fg">
-          <Icon name="utensils" size={20} />
-        </span>
-        <h1 className="mt-4 text-xl font-bold">Owner sign in</h1>
-        <p className="mt-1 text-[14.5px] text-muted">
-          Use your own email and password. There is no public sign-up — an owner
+      <div className="auth-card">
+        <p className="text-[12.5px] font-bold uppercase tracking-[0.18em] text-accent">Owner sign in</p>
+        <h1 className="mt-3">{restaurantName ? `Welcome back to ${restaurantName}` : 'Welcome back'}</h1>
+        <p className="mt-2 text-[15px] leading-relaxed text-muted">
+          Use your own email and password. There is no public sign-up; an owner
           adds the rest of the team from the dashboard.
         </p>
 
-        <div className="mt-5 space-y-3.5">
+        <div className="mt-7 space-y-4">
           <Input
             label="Email"
             type="email"
@@ -162,12 +160,12 @@ export function LoginForm() {
           </p>
         )}
 
-        <Button size="lg" type="submit" loading={busy} className="mt-5">
-          Sign in
+        <Button size="lg" type="submit" loading={busy} className="mt-6 !rounded-pill">
+          Sign in <Icon name="arrow-right" size={17} />
         </Button>
       </div>
 
-      <p className="mt-4 text-center text-[13.5px] text-muted">
+      <p className="mt-5 text-center text-[13.5px] text-muted">
         Five failed attempts locks this network out for 15 minutes.
       </p>
     </form>

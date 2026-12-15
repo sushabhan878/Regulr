@@ -26,10 +26,10 @@ export default async function TemplatesPage() {
   const basics = basicsOf(fresh);
 
   return (
-    <div className="min-h-dvh bg-[#f6f5f2] text-[#121417]">
-      <header className="border-b border-black/10 bg-white/70 backdrop-blur">
+    <div className="min-h-dvh bg-[#0c0a08] text-[#f7f0e6]">
+      <header className="border-b border-white/10 bg-[#16120f]">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-5 sm:px-8">
-          <Link href={existing ? '/admin/website' : '/admin/profile#website'} className="text-sm font-medium text-black/60 hover:text-black">
+          <Link href={existing ? '/admin/website' : '/admin/profile#website'} className="text-sm font-medium text-white/60 hover:text-white">
             ← {existing ? 'Back to the builder' : 'Back to settings'}
           </Link>
           <span className="text-sm font-semibold">{fresh.name}</span>
@@ -37,9 +37,9 @@ export default async function TemplatesPage() {
       </header>
       <main className="mx-auto max-w-7xl px-5 pb-24 pt-12 sm:px-8 sm:pt-16">
         <div className="tpl-intro mb-10 max-w-3xl">
-          <p className="text-[12px] font-bold uppercase tracking-[0.2em] text-[#3b82f6]">Website templates</p>
+          <p className="text-[12px] font-bold uppercase tracking-[0.2em] text-[#ff6224]">Website templates</p>
           <h1 className="mt-3 font-serif text-[clamp(2.2rem,5vw,3.6rem)] leading-[1.05] tracking-[-0.02em]">Choose a look. Make it yours.</h1>
-          <p className="mt-4 text-[17px] leading-relaxed text-black/65">
+          <p className="mt-4 text-[17px] leading-relaxed text-white/65">
             Each template below already shows your real menu, prices and opening hours. Pick one to start -
             then change any word, photo, colour or section in the builder. Nothing goes live until you publish.
           </p>

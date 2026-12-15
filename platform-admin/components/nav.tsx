@@ -3,6 +3,7 @@
 import clsx from 'clsx';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { BrandMark } from './brand-mark';
 
 const LINKS = [
   { href: '/', label: 'Restaurants' },
@@ -13,11 +14,13 @@ const LINKS = [
 export function ConsoleNav({ email }: { email: string }) {
   const pathname = usePathname();
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-white">
+    <header className="sticky top-0 z-20 border-b border-line bg-surface">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
         <Link href="/" className="flex items-center gap-2 font-bold">
-          <span className="flex h-8 w-8 items-center justify-center rounded-control bg-accent text-[13px] text-white">PC</span>
-          Regulr console
+          <BrandMark size={32} />
+          <span>
+            Regulr <span className="font-medium text-muted">console</span>
+          </span>
         </Link>
         <nav className="order-last flex w-full gap-1 sm:order-none sm:w-auto">
           {LINKS.map((l) => (

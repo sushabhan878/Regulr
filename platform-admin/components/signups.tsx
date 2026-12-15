@@ -69,7 +69,7 @@ export function Signups({ rows, domain }: { rows: SignupRow[]; domain: string | 
               role="tab"
               aria-selected={filter === key}
               onClick={() => setFilter(key)}
-              className={clsx('rounded-full px-3 py-1 text-[13px] font-semibold', filter === key ? 'bg-accent text-white' : 'bg-canvas text-muted hover:text-ink')}
+              className={clsx('rounded-full px-3 py-1 text-[13px] font-semibold', filter === key ? 'bg-accent text-accent-ink' : 'bg-white/[0.07] text-muted hover:text-ink')}
             >
               {label} <span className="tabular-nums opacity-70">{count(key)}</span>
             </button>

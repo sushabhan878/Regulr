@@ -30,7 +30,7 @@ export function UseTemplateButton({ id, name, hasDesign, className }: { id: Temp
   const { busy, start } = useStartTemplate(hasDesign);
   return (
     <button type="button" disabled={busy !== null} onClick={() => void start(id, name)}
-      className={cn('inline-flex items-center justify-center gap-2 rounded-control bg-[#3b82f6] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#2f6fe0] disabled:opacity-60', className)}>
+      className={cn('inline-flex items-center justify-center gap-2 rounded-control bg-[#ff6224] px-4 py-2.5 text-sm font-semibold text-[#1a0b02] transition hover:bg-[#ff7a3d] disabled:opacity-60', className)}>
       {busy === id && <Spinner className="h-4 w-4" />}
       Use this template
     </button>

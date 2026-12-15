@@ -382,9 +382,9 @@ export function Builder({ initial, data, cover, siteUrl, restaurantName, palette
   }[status];
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-[#e9e9ec] text-fg">
+    <div className="flex h-dvh flex-col overflow-hidden bg-[#0f0c0a] text-fg">
       {/* ------------------------------ top bar ------------------------------ */}
-      <header className="relative z-20 flex h-14 shrink-0 items-center gap-2 border-b border-black/10 bg-[#121417] px-3 text-white">
+      <header className="relative z-20 flex h-14 shrink-0 items-center gap-2 border-b border-white/10 bg-[#16120f] px-3 text-white">
         <Link href="/admin" className="flex items-center gap-1.5 rounded-control px-2 py-1.5 text-sm text-white/75 hover:bg-white/10 hover:text-white">
           <Icon name="arrow-left" size={16} /> <span className="hidden sm:inline">Dashboard</span>
         </Link>
@@ -423,7 +423,7 @@ export function Builder({ initial, data, cover, siteUrl, restaurantName, palette
             <a href={siteUrl} target="_blank" rel="noreferrer" className="hidden whitespace-nowrap rounded-control px-2 py-1.5 text-[13px] text-white/75 hover:bg-white/10 hover:text-white xl:inline-flex">View live site</a>
           )}
           <button type="button" onClick={() => void publish()} disabled={publishing || status === 'conflict' || upToDate}
-            className="ml-1 inline-flex items-center gap-2 whitespace-nowrap rounded-control bg-[#3b82f6] px-4 py-1.5 text-[13.5px] font-semibold text-white shadow-[0_6px_18px_-6px_rgba(59,130,246,.8)] transition hover:bg-[#2f6fe0] disabled:bg-white/15 disabled:text-white/50 disabled:shadow-none">
+            className="ml-1 inline-flex items-center gap-2 whitespace-nowrap rounded-control bg-[#ff6224] px-4 py-1.5 text-[13.5px] font-semibold text-[#1a0b02] shadow-[0_6px_18px_-6px_rgba(255,98,36,.8)] transition hover:bg-[#ff7a3d] disabled:bg-white/15 disabled:text-white/50 disabled:shadow-none">
             {publishing && <Spinner className="h-3.5 w-3.5" />}
             {upToDate ? 'Live' : 'Publish'}
           </button>

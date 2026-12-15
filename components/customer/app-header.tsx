@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { DiningTable, Restaurant } from '@/db/schema';
 import { cdnImage, IMG } from '@/lib/images';
+import { BrandMark } from '@/components/ui/brand-mark';
 import { Icon } from '@/components/ui/icon';
 
 /** The restaurant's welcome card. Cover image only on the Menu tab. */
@@ -43,9 +44,7 @@ export function AppHeader({
                 className="h-14 w-14 shrink-0 rounded-control border border-border bg-surface object-cover"
               />
             ) : (
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-control bg-accent text-accent-fg">
-                <Icon name="utensils" size={24} />
-              </span>
+              <BrandMark size={56} glow={false} />
             )}
 
             <div className="min-w-0 flex-1">

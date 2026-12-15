@@ -1,9 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="14" fill="#b4531f"/>
-  <g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M22 16v12a5 5 0 0 0 10 0V16"/>
-    <path d="M27 28v20"/>
-    <path d="M42 16v32"/>
-    <path d="M38 16c0 7 1.6 10 4 10"/>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffb830"/>
+      <stop offset="1" stop-color="#ff5a1a"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="19" fill="url(#g)"/>
+  <g transform="translate(15 15) scale(1.4167)" fill="none" stroke="#1a0b02" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 3h7v7H3z"/>
+    <path d="M14 3h7v7h-7z"/>
+    <path d="M3 14h7v7H3z"/>
+    <path d="M14 14h3v3h-3z"/>
+    <path d="M18 18h3v3h-3z"/>
   </g>
 </svg>

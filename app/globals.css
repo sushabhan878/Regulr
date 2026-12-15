@@ -23,7 +23,8 @@
     color-scheme: light;
   }
 
-  [data-theme='modern_dark'] {
+  [data-theme='modern_dark'],
+  [data-theme='regulr'] {
     color-scheme: dark;
   }
 
@@ -127,7 +128,8 @@
     opacity: 1;
   }
   /* The indicator is a black bitmap, invisible on a near-black background. */
-  [data-theme='modern_dark'] .field::-webkit-calendar-picker-indicator {
+  [data-theme='modern_dark'] .field::-webkit-calendar-picker-indicator,
+  [data-theme='regulr'] .field::-webkit-calendar-picker-indicator {
     filter: invert(1);
   }
   /* Chrome centres the value oddly once the spin fields are hidden. */

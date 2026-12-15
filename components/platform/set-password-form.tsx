@@ -38,11 +38,11 @@ export function SetPasswordForm({
 
   if (done) {
     return (
-      <div className="card p-6">
+      <div className="auth-card">
         <span className="flex h-11 w-11 items-center justify-center rounded-control bg-success/10 text-success">
           <Icon name="check-circle" size={20} />
         </span>
-        <h1 className="mt-4 text-xl font-bold">Password set</h1>
+        <h1 className="mt-4">Password set</h1>
         <p className="mt-1 text-[14.5px] text-muted">Sign in with {email} and your new password.</p>
         <Link
           href="/admin/login"
@@ -56,16 +56,14 @@ export function SetPasswordForm({
 
   return (
     <form
-      className="card p-6"
+      className="auth-card"
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
       }}
     >
-      <span className="flex h-11 w-11 items-center justify-center rounded-control bg-accent text-accent-fg">
-        <Icon name="utensils" size={20} />
-      </span>
-      <h1 className="mt-4 text-xl font-bold">{name ? `Welcome, ${name.split(' ')[0]}` : 'Set your password'}</h1>
+      <p className="text-[12.5px] font-bold uppercase tracking-[0.18em] text-accent">Set your password</p>
+      <h1 className="mt-3">{name ? `Welcome, ${name.split(' ')[0]}` : 'Set your password'}</h1>
       <p className="mt-1 text-[14.5px] text-muted">
         Choose the password you will sign in with as <b className="text-fg">{email}</b>. Only you will know it.
       </p>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { BrandMark } from './brand-mark';
 import { Button, Input, RequestError, call } from './ui';
 
 export function LoginForm() {
@@ -24,21 +25,24 @@ export function LoginForm() {
 
   return (
     <form
-      className="card w-full max-w-sm p-6"
+      className="auth-card"
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
       }}
     >
-      <span className="flex h-11 w-11 items-center justify-center rounded-control bg-accent font-bold text-white">PC</span>
-      <h1 className="mt-4 text-xl font-bold">Regulr console</h1>
-      <p className="mt-1 text-[14.5px] text-muted">For platform administrators only.</p>
-      <div className="mt-5 space-y-3.5">
+      <p className="flex items-center gap-3 text-[20px] font-bold tracking-tight">
+        <BrandMark size={40} /> Regulr
+      </p>
+      <p className="mt-8 text-[12.5px] font-bold uppercase tracking-[0.18em] text-accent">Console</p>
+      <h1 className="mt-2 text-[26px] font-bold leading-tight tracking-tight">Sign in to the console</h1>
+      <p className="mt-2 text-[15px] text-muted">For platform administrators only.</p>
+      <div className="mt-7 space-y-4">
         <Input label="Email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
         <Input label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
       </div>
       {error && <p className="mt-3 rounded-control bg-bad/10 p-3 text-[14.5px] text-bad">{error}</p>}
-      <Button type="submit" loading={busy} className="mt-5 w-full">
+      <Button type="submit" loading={busy} className="mt-6 w-full !rounded-full !py-3">
         Sign in
       </Button>
     </form>

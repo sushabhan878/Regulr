@@ -5,7 +5,9 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { warmScreen } from '@/lib/admin/client';
 import { cn } from '@/lib/utils';
+import { BrandMark } from '@/components/ui/brand-mark';
 import { Icon, type IconName } from '@/components/ui/icon';
+import { brand } from '@/lib/brand';
 
 const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: '/admin', label: 'Overview', icon: 'grid' },
@@ -113,7 +115,7 @@ export function AdminShell({
     // only <main> scrolls, so the navigation is always one click away however
     // far down a long list of orders or dishes someone is.
     <div
-      data-theme="minimal_fresh"
+      data-theme="regulr"
       className="admin-ui flex h-dvh overflow-hidden bg-surface-2 text-fg"
     >
       <div className="flex h-full w-full">
@@ -194,6 +196,7 @@ export function AdminShell({
             >
               <Icon name="menu" size={20} />
             </button>
+            <BrandMark size={30} glow={false} />
             <span className="truncate font-bold">{restaurantName}</span>
             <Link
               href={guestUrl}
@@ -235,14 +238,12 @@ function PendingDot() {
 function Brand({ name }: { name: string }) {
   return (
     <div className="flex items-center gap-2.5 border-b border-border px-4 py-4">
-      <span className="flex h-9 w-9 items-center justify-center rounded-control bg-accent text-accent-fg">
-        <Icon name="utensils" size={17} />
-      </span>
+      <BrandMark size={36} />
       <span className="min-w-0">
-        <span className="block truncate text-[15.5px] font-bold leading-tight">
-          {name}
+        <span className="block font-heading text-[17px] font-bold leading-tight tracking-tight">
+          {brand.name}
         </span>
-        <span className="block text-[12px] text-muted">Owner dashboard</span>
+        <span className="block truncate text-[12.5px] text-muted">{name}</span>
       </span>
     </div>
   );

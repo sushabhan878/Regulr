@@ -105,3 +105,41 @@
 [data-theme='minimal_fresh'] h2 {
   letter-spacing: -0.015em;
 }
+
+/*
+ * Regulr's own look: near-black with an ember-orange accent. The dashboards
+ * and their sign-in pages always use it; it is not one of the guest themes a
+ * restaurant can pick. The landing page declares the same palette under .lp.
+ */
+[data-theme='regulr'] {
+  --c-bg: 12 10 8;
+  --c-surface: 22 18 15;
+  --c-surface-2: 15 12 10;
+  --c-border: 52 43 36;
+  --c-fg: 247 240 230;
+  --c-muted: 176 164 151;
+  --c-accent: 255 98 36;
+  --c-accent-fg: 26 11 2;
+  --c-accent-soft: 58 29 14;
+  --c-success: 74 201 126;
+  --c-warning: 255 184 48;
+  --c-danger: 240 86 86;
+
+  --r-card: 16px;
+  --r-control: 10px;
+  --r-pill: 999px;
+
+  --f-heading: 'Bricolage Grotesque Variable', var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --f-body: 'DM Sans Variable', var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.04) inset;
+  --shadow-float: 0 30px 80px -30px rgb(0 0 0 / 0.9);
+  --shadow-glow: 0 10px 30px -12px rgb(255 98 36 / 0.6);
+
+  --card-border-width: 1px;
+}
+
+[data-theme='regulr'] h1,
+[data-theme='regulr'] h2 {
+  letter-spacing: -0.02em;
+}

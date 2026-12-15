@@ -1,7 +1,7 @@
 'use client';
 
 import { cdnImage, IMG } from '@/lib/images';
-import { Icon } from '@/components/ui/icon';
+import { BrandMark } from '@/components/ui/brand-mark';
 import { useAppearancePreview } from './appearance-preview';
 
 /**
@@ -58,9 +58,7 @@ export function AppHeaderView({
               className="h-11 w-11 shrink-0 rounded-control border border-border bg-surface object-cover"
             />
           ) : (
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-accent text-accent-fg">
-              <Icon name="utensils" size={20} />
-            </span>
+            <BrandMark size={44} glow={false} />
           )}
 
           <div className="min-w-0 flex-1">

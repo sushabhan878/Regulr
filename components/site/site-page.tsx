@@ -16,6 +16,7 @@ import '@fontsource/cormorant-garamond/latin-600.css';
 import './site.css';
 import { FONT_PAIRS, isDark, onColor, readable, variantOf, type Section, type SiteDoc } from '@/lib/site/doc';
 import type { SiteData } from '@/lib/site/view';
+import { BrandMark } from '@/components/ui/brand-mark';
 import { Frame, Txt } from './edit';
 import { SiteMotion } from './motion';
 import { SiteIcon, StructuredData, sized } from './parts';
@@ -108,9 +109,12 @@ export function SitePage({ doc, data, editing = false, still = false }: {
       <header className="rs-nav">
         <div className="rs-nav-in">
           <a href="#top" className="rs-brand">
-            {logo && (
+            {logo ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={sized(logo, 160)} alt="" width={40} height={40} />
+            ) : (
+              // Until the restaurant uploads a logo of its own.
+              <BrandMark size={40} glow={false} />
             )}
             <Txt sid="$doc" path="brand.name" value={name} placeholder="Restaurant name" />
           </a>
