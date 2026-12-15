@@ -176,7 +176,9 @@ export async function call<T>(path: string, method = 'GET', body?: unknown): Pro
     cache: 'no-store',
   });
   const json = (await res.json().catch(() => ({}))) as { message?: string; fields?: Record<string, string> } & T;
-  if (res.status === 401) window.location.href = '/login';
+  // A 401 means the session ended, except on the sign-in form itself, where it
+  // means the details were wrong and the form shows that message.
+  if (res.status === 401 && path !== '/api/login') window.location.href = '/login';
   if (!res.ok) throw new RequestError(json.message ?? `Request failed (${res.status})`, json.fields);
   return json;
 }

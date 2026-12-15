@@ -104,9 +104,9 @@ async function main() {
       : `A new console account will be created for ${email}.`,
   );
 
-  const password = await askHidden(`Choose a password (at least ${Math.max(12, MIN_PASSWORD_LENGTH)} characters): `);
-  if (password.length < Math.max(12, MIN_PASSWORD_LENGTH)) {
-    console.log(`Too short. Use at least ${Math.max(12, MIN_PASSWORD_LENGTH)} characters. Nothing was changed.`);
+  const password = await askHidden(`Choose a password (at least ${MIN_PASSWORD_LENGTH} characters): `);
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    console.log(`Too short. Use at least ${MIN_PASSWORD_LENGTH} characters. Nothing was changed.`);
     process.exitCode = 1;
     return;
   }

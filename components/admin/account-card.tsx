@@ -355,7 +355,7 @@ function PasswordModal({ onClose }: { onClose: () => void }) {
           autoComplete="new-password"
           value={newPassword}
           onChange={(e) => setNew(e.target.value)}
-          hint="At least 10 characters, with a letter and a number."
+          hint="At least 8 characters, with a letter and a number."
         />
         <Input
           label="New password again"
@@ -545,7 +545,7 @@ function ResetModal({
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              hint="At least 10 characters, with a letter and a number."
+              hint="At least 8 characters, with a letter and a number."
             />
           </div>
           <button

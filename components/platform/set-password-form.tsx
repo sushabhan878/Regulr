@@ -75,7 +75,7 @@ export function SetPasswordForm({
           autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          hint="At least 10 characters, with a letter and a number."
+          hint="At least 8 characters, with a letter and a number."
           required
           autoFocus
         />

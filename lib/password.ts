@@ -29,7 +29,7 @@ const SALT_BYTES = 16;
 /** scrypt refuses to run unless maxmem exceeds roughly 128 * N * r. */
 const maxmem = (n: number, r: number) => 256 * n * r;
 
-export const MIN_PASSWORD_LENGTH = 10;
+export const MIN_PASSWORD_LENGTH = 8;
 
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(SALT_BYTES);
