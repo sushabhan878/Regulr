@@ -6,19 +6,6 @@
  * without knowing they are on the marketing side.
  */
 
-@property --lp-a {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-
-html:has(.lp) {
-  background: #0c0a08;
-  color-scheme: dark;
-  scroll-behavior: smooth;
-  scroll-padding-top: 104px;
-}
-
 .lp {
   --c-bg: 12 10 8;
   --c-surface: 22 18 15;
@@ -62,14 +49,15 @@ html:has(.lp) {
   color: #1a0b02;
 }
 
-/* Film grain over the whole page; it is what stops the dark from looking flat. */
-.lp::after {
+/*
+ * Film grain, on the hero only and scrolling with it. A fixed grain layer over
+ * the whole page has to be re-composited on every scroll frame.
+ */
+.lp-hero-bg::after {
   content: '';
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: 60;
-  pointer-events: none;
-  opacity: 0.045;
+  opacity: 0.05;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
@@ -256,13 +244,13 @@ html:has(.lp) {
   padding: 8px 8px 8px 18px;
   border-radius: 999px;
   border: 1px solid transparent;
-  transition: background-color 0.4s, border-color 0.4s, box-shadow 0.4s, backdrop-filter 0.4s;
+  transition: background-color 0.4s, border-color 0.4s, box-shadow 0.4s;
 }
 .lp-nav.is-scrolled .lp-nav-in,
 .lp-nav.is-solid .lp-nav-in {
-  background: rgb(20 16 13 / 0.72);
+  /* Nearly solid instead of a backdrop blur, which re-blurs the page on every scroll frame. */
+  background: rgb(22 18 15 / 0.94);
   border-color: var(--line);
-  backdrop-filter: blur(18px) saturate(1.4);
   box-shadow: 0 18px 50px -20px rgb(0 0 0 / 0.8);
 }
 .lp-nav a.lp-link {
@@ -310,9 +298,9 @@ html:has(.lp) {
 .lp-orb {
   position: absolute;
   border-radius: 50%;
-  will-change: transform;
 }
 .lp-orb-1 {
+  will-change: transform, opacity;
   width: 62vw;
   max-width: 900px;
   aspect-ratio: 1;
@@ -329,7 +317,6 @@ html:has(.lp) {
   left: -8%;
   top: 4%;
   background: radial-gradient(closest-side, rgb(255 184 48 / 0.17), rgb(255 184 48 / 0.05) 55%, transparent);
-  animation: lp-drift 16s ease-in-out infinite;
 }
 .lp-orb-3 {
   width: 34vw;
@@ -338,15 +325,10 @@ html:has(.lp) {
   right: -8%;
   top: 22%;
   background: radial-gradient(closest-side, rgb(214 60 90 / 0.19), rgb(214 60 90 / 0.06) 55%, transparent);
-  animation: lp-drift 20s ease-in-out infinite reverse;
 }
 @keyframes lp-breathe {
   0%, 100% { transform: scale(1); opacity: 0.85; }
   50% { transform: scale(1.12); opacity: 1; }
-}
-@keyframes lp-drift {
-  0%, 100% { transform: translate(0, 0); }
-  50% { transform: translate(6%, 10%); }
 }
 
 .lp-pill {
@@ -744,6 +726,7 @@ html:has(.lp) {
 .lp-band-track {
   display: flex;
   width: max-content;
+  will-change: transform;
   animation: lp-marquee 36s linear infinite;
 }
 .lp-band-track > div {
@@ -844,13 +827,23 @@ html:has(.lp) {
   font-size: 12px;
 }
 .lp-ticket-hot {
+  position: relative;
   border-color: rgb(255 98 36 / 0.6);
   background: rgb(255 98 36 / 0.1);
+}
+/* The pulse is a ring that fades, not an animated shadow: opacity is free, shadows repaint. */
+.lp-ticket-hot::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 16px;
+  border: 2px solid rgb(255 98 36 / 0.55);
+  pointer-events: none;
   animation: lp-hot 2.4s ease-in-out infinite;
 }
 @keyframes lp-hot {
-  0%, 100% { box-shadow: 0 0 0 0 rgb(255 98 36 / 0.35); }
-  50% { box-shadow: 0 0 0 8px rgb(255 98 36 / 0); }
+  0%, 100% { opacity: 0.7; transform: scale(0.96); }
+  50% { opacity: 0; transform: scale(1.04); }
 }
 
 /* Coupons: a fanned stack of perforated tickets. */
@@ -911,6 +904,7 @@ html:has(.lp) {
       #ff6224 0 225deg, #f7f0e6 0 270deg, #ffb830 0 315deg, #3a2f27 0 360deg
     );
   box-shadow: 0 0 0 2px rgb(255 255 255 / 0.12), 0 30px 60px -20px rgb(0 0 0 / 0.9), 0 0 70px -10px rgb(255 98 36 / 0.5);
+  will-change: transform;
   animation: lp-wheel 7s cubic-bezier(0.5, 0, 0.1, 1) infinite;
 }
 @keyframes lp-wheel {
@@ -991,22 +985,50 @@ html:has(.lp) {
 
 .lp-ring {
   position: relative;
+  isolation: isolate;
+  overflow: hidden;
   padding: 1.5px;
   border-radius: 30px;
-  background:
-    conic-gradient(from var(--lp-a), transparent 0 55%, #ff6224 72%, #ffc24a 82%, transparent 94%),
-    rgb(255 255 255 / 0.1);
-  animation: lp-spin 5.5s linear infinite;
+  background: rgb(255 255 255 / 0.1);
   box-shadow: 0 50px 120px -40px rgb(255 98 36 / 0.55);
 }
+/*
+ * The moving edge is a big gradient square turning behind the card. Turning
+ * it is a transform, which the compositor does on its own; animating the
+ * gradient's angle repainted the whole card every frame.
+ */
+.lp-ring::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: -1;
+  width: 280%;
+  aspect-ratio: 1;
+  margin: -140% 0 0 -140%;
+  background: conic-gradient(transparent 0 55%, #ff6224 72%, #ffc24a 82%, transparent 94%);
+  will-change: transform;
+  animation: lp-spin 5.5s linear infinite;
+}
 .lp-ring > * {
+  position: relative;
   border-radius: 28.5px;
   background:
     radial-gradient(90% 60% at 100% 0%, rgb(255 98 36 / 0.16), transparent 60%),
     #15110e;
 }
 @keyframes lp-spin {
-  to { --lp-a: 360deg; }
+  to { transform: rotate(360deg); }
+}
+
+/* Anything off screen stops animating (the script marks it). */
+.lp .is-off,
+.lp .is-off *,
+.lp .is-off::before,
+.lp .is-off::after,
+.lp .is-off *::before,
+.lp .is-off *::after {
+  animation-play-state: paused !important;
 }
 
 .lp-price {

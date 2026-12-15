@@ -132,7 +132,7 @@ export function HeroStage() {
                 {DISHES.map((d, i) => (
                   <div key={d.name} className="lp-dish">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={d.img} alt="" width={58} height={58} loading="lazy" />
+                    <img src={d.img} alt="" width={58} height={58} loading="lazy" decoding="async" />
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-1.5 text-[13px] font-bold">
                         <span className={cn('lp-veg', d.veg ? 'text-[#17834a]' : 'text-[#c0392b]')} />

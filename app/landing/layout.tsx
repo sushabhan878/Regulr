@@ -27,6 +27,9 @@ export const viewport: Viewport = {
 
 export const dynamic = 'force-dynamic';
 
+const PAGE_CSS =
+  'html{background:#0c0a08;color-scheme:dark;scroll-behavior:smooth;scroll-padding-top:104px}';
+
 /**
  * The marketing side, served on the bare platform domain (see middleware).
  * It has its own dark look (landing.css), which re-declares the design
@@ -52,6 +55,8 @@ export default async function LandingLayout({ children }: { children: React.Reac
 
   return (
     <div className="lp min-h-dvh bg-bg text-fg">
+      {/* The page behind .lp, so overscroll is dark too. A plain rule rather than html:has(.lp), which is re-checked on every DOM change. */}
+      <style dangerouslySetInnerHTML={{ __html: PAGE_CSS }} />
       <LandingMotion />
 
       <header className="lp-nav">

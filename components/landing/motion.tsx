@@ -12,6 +12,7 @@ import { useEffect, useRef } from 'react';
  * - Cards get a light that follows the pointer (`--mx` / `--my`).
  * - The hero stage tilts a little towards the pointer (`--px` / `--py`).
  * - Numbers marked `data-count` count up the first time they are seen.
+ * - Looping animations pause while their block is off screen.
  */
 export function LandingMotion() {
   const marker = useRef<HTMLSpanElement>(null);
@@ -35,6 +36,17 @@ export function LandingMotion() {
       { rootMargin: '0px 0px -8% 0px', threshold: 0.12 },
     );
     root.querySelectorAll('[data-r]').forEach((el) => io.observe(el));
+
+    /* ---------------------- rest what is off screen --------------------- */
+    // Looping animations (the marquee, the wheel, the pricing card's edge)
+    // only run while their block is near the viewport.
+    const resting = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) entry.target.classList.toggle('is-off', !entry.isIntersecting);
+      },
+      { rootMargin: '120px 0px' },
+    );
+    root.querySelectorAll('.lp-hero, .lp-band, .lp-card, .lp-ring').forEach((el) => resting.observe(el));
 
     /* -------------------------------- nav ------------------------------- */
     const nav = root.querySelector<HTMLElement>('.lp-nav');
@@ -69,6 +81,7 @@ export function LandingMotion() {
 
     return () => {
       io.disconnect();
+      resting.disconnect();
       window.removeEventListener('scroll', onScroll);
       root.removeEventListener('pointermove', onMove);
       cancelAnimationFrame(frame);
