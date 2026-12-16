@@ -54,9 +54,8 @@ export function SignupForm() {
         </span>
         <h2 className="mt-4 text-xl font-bold">Thanks, {form.ownerName.split(' ')[0]}! Check your inbox</h2>
         <p className="mt-1 text-[15px] text-muted">
-          We have emailed your login details for <b className="text-fg">{form.restaurantName}</b> to{' '}
-          <b className="text-fg">{form.email}</b>: your dashboard address, your email and a password. It can take a minute
-          to arrive; check your spam folder if you do not see it.
+          Check <b className="text-fg">{form.email}</b> for instructions to open your dashboard.
+          The email can take a minute to arrive. Check your spam folder if you do not see it.
         </p>
       </div>
     );

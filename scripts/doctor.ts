@@ -122,8 +122,8 @@ async function main() {
   // ---- images ----------------------------------------------------------
   await checkCloudinary();
 
-  // ---- sms -------------------------------------------------------------
-  checkSms();
+  // ---- email -----------------------------------------------------------
+  checkEmail();
 
   // ---- app url ---------------------------------------------------------
   // Web addresses. Unset is a valid, documented single-restaurant setup, so
@@ -404,49 +404,14 @@ async function cloudinaryDestroy(
   }
 }
 
-function checkSms() {
-  const provider = (process.env.SMS_PROVIDER || 'console').toLowerCase();
-  const need = (name: string) => !!process.env[name];
-
-  if (provider === 'console') {
-    // In a production build this is not a missing nicety, it is the guest login
-    // left open: no SMS goes out, so the only way anyone signs in is a code the
-    // server prints. Nothing verifies that the person holds the number.
-    if (process.env.NODE_ENV === 'production') {
-      add(
-        'fail',
-        'sms',
-        'console provider in a production build',
-        'No SMS is sent, so no guest can receive a code and nothing proves a ' +
-          'mobile number belongs to whoever typed it. Set SMS_PROVIDER (twilio, ' +
-          'msg91, ...) and its credentials before taking real orders.',
-      );
-      return;
-    }
-    add(
-      'warn',
-      'sms',
-      'console provider',
-      'Fine for development: OTP codes print to the server log. Real guests cannot receive them.',
-    );
-    return;
-  }
-  const missing: string[] = [];
-  if (provider === 'twilio') {
-    for (const k of ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM_NUMBER']) {
-      if (!need(k)) missing.push(k);
-    }
+function checkEmail() {
+  if (!process.env.RESEND_API_KEY) {
+    add(process.env.NODE_ENV === 'production' ? 'fail' : 'warn', 'email',
+      'RESEND_API_KEY is missing', 'Set a Resend key and verified sender before using real email addresses.');
+  } else if (!process.env.EMAIL_FROM && !process.env.PLATFORM_DOMAIN) {
+    add('warn', 'email', 'sender is not configured', 'Set EMAIL_FROM to a verified Resend sender.');
   } else {
-    if (!need('SMS_PROVIDER_KEY')) missing.push('SMS_PROVIDER_KEY');
-    if (provider === 'msg91' && !need('SMS_TEMPLATE_ID')) missing.push('SMS_TEMPLATE_ID');
-    if (!need('SMS_SENDER_ID')) {
-      add('warn', 'sms', `${provider}: no SMS_SENDER_ID`, 'Indian routes usually require a DLT-approved sender id.');
-    }
-  }
-  if (missing.length > 0) {
-    add('fail', 'sms', `${provider}: missing ${missing.join(', ')}`);
-  } else {
-    add('ok', 'sms', provider);
+    add('ok', 'email', 'Resend key and sender configured');
   }
 }
 

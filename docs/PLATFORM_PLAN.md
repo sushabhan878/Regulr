@@ -10,8 +10,8 @@ deployables, one database:
 | `admin-<slug>.yourdomain.com` | A restaurant's dashboard; its owners sign in here (no shared sign-in) | Restaurant app |
 | `admin.yourdomain.com` | **Platform console**: all restaurants, signups, activity | `platform-admin/`, Vercel |
 
-**Payments are out of scope until you choose a provider.** The landing page
-says pricing is coming soon, and signup is a request you approve by hand.
+The landing page advertises early-bird pricing. Self-signup provisions an
+outlet immediately. Subscription billing still needs a payment provider.
 
 ## How the pieces talk
 
@@ -43,12 +43,11 @@ says pricing is coming soon, and signup is a request you approve by hand.
 2. The restaurant is created at once, empty: no sample menu or tables, the
    owner adds their own. Its address is derived from the name
    (`admin-<slug>.yourdomain.com`).
-3. The owner gets an email from `no-reply@yourdomain.com` (Resend) with a
-   thank-you, their dashboard address, their email and a generated
-   8-character password. The email is sent inside the setup transaction: if it
-   fails, nothing is kept and the form asks them to try again.
-4. An email that already has an account creates nothing and keeps its
-   password; that address gets a note with its dashboard links instead.
+3. After provisioning commits, the owner receives a single-use password setup
+   link from Resend. It expires in 48 hours. Retrying after a delivery failure
+   can issue a fresh link for the same account and outlet.
+4. An email already associated with an active password receives a message with
+   its existing dashboard links.
 5. The request is kept in `signups` (status `converted`) for the console.
 
 When a payment provider is chosen, payment goes before step 2.

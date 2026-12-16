@@ -1,10 +1,11 @@
 import { cookies } from 'next/headers';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { customers } from '@/db/schema';
 import { badRequest, handler, notFound, ok, parseBody, tooMany } from '@/lib/api';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
 import { getRestaurant } from '@/lib/data/restaurant';
+import { isBirthdayWeek } from '@/lib/offers';
 import { verifyOtp } from '@/lib/otp';
 import { otpVerifySchema } from '@/lib/validation';
 import {
@@ -32,51 +33,37 @@ export const POST = handler(async (req: Request) => {
     return tooMany('Too many attempts. Try again later.', ip.retryAfterSeconds);
   }
 
-  const result = await verifyOtp(r.id, data.mobile, data.code);
-  if (!result.ok) {
-    return badRequest(MESSAGES[result.reason], { code: MESSAGES[result.reason] });
-  }
+  const outcome = await db.transaction(async (tx) => {
+    const result = await verifyOtp(r.id, data.mobile, data.code, tx);
+    if (!result.ok) return { reason: result.reason } as const;
+    if (!result.email) return { reason: 'no_code' } as const;
 
-  const now = new Date();
-
-  // Upsert the customer on (restaurant, mobile).
-  const existing = await db.query.customers.findFirst({
-    where: and(
-      eq(customers.restaurantId, r.id),
-      eq(customers.mobile, data.mobile),
-    ),
+    const now = new Date();
+    const [customer] = await tx.insert(customers).values({
+      restaurantId: r.id,
+      name: data.name,
+      mobile: data.mobile,
+      email: result.email,
+      dob: data.dob ?? null,
+      mobileVerifiedAt: now,
+    }).onConflictDoUpdate({
+      target: [customers.restaurantId, customers.mobile],
+      set: {
+        name: data.name,
+        dob: sql`coalesce(${data.dob ?? null}, ${customers.dob})`,
+        email: result.email,
+        mobileVerifiedAt: now,
+        updatedAt: now,
+      },
+      // A code for a different address cannot sign in to an existing account.
+      setWhere: or(eq(customers.email, result.email), and(isNull(customers.email), isNull(customers.mobileVerifiedAt))),
+    }).returning();
+    return customer ? { customer } as const : { reason: 'no_code' } as const;
   });
-
-  const customer = existing
-    ? (
-        await db
-          .update(customers)
-          .set({
-            name: data.name,
-            // Left as it was when the guest skips the optional birthday.
-            dob: data.dob ?? existing.dob,
-            // The first verified email sticks; later codes go to it.
-            email: existing.email ?? result.email,
-            mobileVerifiedAt: now,
-            updatedAt: now,
-          })
-          .where(eq(customers.id, existing.id))
-          .returning()
-      )[0]
-    : (
-        await db
-          .insert(customers)
-          .values({
-            restaurantId: r.id,
-            name: data.name,
-            mobile: data.mobile,
-            email: result.email,
-            dob: data.dob ?? null,
-            mobileVerifiedAt: now,
-            marketingConsent: true,
-          })
-          .returning()
-      )[0];
+  if (!outcome.customer) {
+    return badRequest(MESSAGES[outcome.reason], { code: MESSAGES[outcome.reason] });
+  }
+  const { customer } = outcome;
 
   const token = await signCustomerToken({
     sub: customer.id,
@@ -94,9 +81,11 @@ export const POST = handler(async (req: Request) => {
       id: customer.id,
       name: customer.name,
       mobile: customer.mobile,
+      email: customer.email,
       dob: customer.dob,
       visitCount: customer.visitCount,
       isReturning: customer.visitCount > 0,
+      isBirthdayWeek: isBirthdayWeek(customer.dob),
     },
   });
 });

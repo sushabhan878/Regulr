@@ -28,9 +28,8 @@ const schema = z.object({
   NEXT_PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),
 
   /**
-   * Email (lib/email.ts). With a Resend key, signups email the owner their
-   * login details; without one, development prints emails to the log and
-   * production refuses signups rather than create accounts nobody can open.
+   * Resend sends checkout and account emails. Development can print them to
+   * the console when the API key is unset.
    */
   RESEND_API_KEY: z.string().optional(),
   /** Defaults to "<brand> <no-reply@PLATFORM_DOMAIN>". */

@@ -64,8 +64,8 @@ export function CustomersTable({ currency }: { currency: string }) {
   async function erase(customer: Customer) {
     if (
       !confirm(
-        `Delete ${customer.name} (+${customer.mobile}) and all their order history?\n\n` +
-          'Use this for a data-deletion request. It cannot be undone.',
+        `Delete ${customer.name} (+${customer.mobile}) and remove their personal details from orders?\n\n` +
+          'Sales records will keep their items and amounts. Deletion is permanent.',
       )
     )
       return;

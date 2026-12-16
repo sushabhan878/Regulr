@@ -2,6 +2,7 @@ import { handler, notFound, ok } from '@/lib/api';
 import { getGuest } from '@/lib/data/guest';
 import { getOrderDetail } from '@/lib/data/orders';
 import { getRestaurant } from '@/lib/data/restaurant';
+import { uuid } from '@/lib/validation';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,6 +10,7 @@ export const dynamic = 'force-dynamic';
 export const GET = handler(
   async (_req: Request, ctx: { params: Promise<{ id: string }> }) => {
     const { id } = await ctx.params;
+    if (!uuid.safeParse(id).success) return notFound('We could not find that order.');
     const r = await getRestaurant();
     if (!r) return notFound('No restaurant configured.');
 

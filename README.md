@@ -2,7 +2,7 @@
 
 A mobile-first web app for restaurants. Each table carries a QR code: guests
 scan it, browse the menu, order from their seat, and are captured as **verified
-customers** (name, date of birth, OTP-verified mobile). The owner runs
+customers** (name, mobile number, verified email and an optional birthday). The owner runs
 everything — menu, offers, branding, games, customers — from `/admin`, without
 touching code.
 
@@ -13,15 +13,14 @@ Built to the PRD in [`PRD QR Restaurant Menu & Retention SaaS.md`](./PRD%20QR%20
 | **Guest app** | `/` Menu · `/offers` Offers · `/games` Play Games · cart, OTP checkout, live order status |
 | **Owner dashboard** | `/admin` overview, orders, menu, offers, customers, tables & QR, appearance, games, profile and website editor |
 | **Stack** | Next.js 15 (App Router) · TypeScript · Tailwind · Neon Postgres · Drizzle ORM |
-| **Free services** | Neon (database) · Cloudinary (images) · Vercel (hosting) · Fast2SMS / MSG91 / Twilio trial (SMS) |
-| **First-load JS** | 121–127 KB on every guest screen (budget: 150 KB) |
+| **Services** | Neon (database) · Cloudinary (images) · Cloudflare Workers (restaurant app) · Vercel (platform console) · Resend (email) |
 
 ---
 
 ## 1. Quick start
 
 ```bash
-cp .env.example .env     # a .env with a random SESSION_SECRET is already here
+cp .env.example .env
 # fill in DATABASE_URL, ADMIN_EMAIL, ADMIN_PASSWORD
 
 npm install
@@ -45,9 +44,8 @@ Then open:
 - **http://localhost:3000/admin** — the dashboard (the first start turns `ADMIN_EMAIL` / `ADMIN_PASSWORD` into a real owner account; sign in with those)
 - **http://localhost:3000/api/health** — config and database smoke test
 
-With `SMS_PROVIDER=console` (the default) no SMS is sent: the OTP is printed to
-the terminal **and** shown on the checkout screen, so you can test the whole
-flow with nothing connected.
+In development, omit `RESEND_API_KEY` to print emails in the terminal and show
+test codes at checkout. Use a local database and test data for this mode.
 
 ---
 
@@ -78,7 +76,7 @@ host the site elsewhere.
    with the copy icon. The pooled host has `-pooler` in it.
 4. Paste it into `.env` as `DATABASE_URL`, keeping `?sslmode=require`.
 5. `npm run doctor` — it connects and tells you whether the tables exist.
-6. `npm run db:push && npm run db:seed`.
+6. Run `npm run db:migrate`. For a disposable demo database, run `npm run db:seed` afterwards.
 
 Why pooled: a serverless function opens a new short-lived connection on every
 cold start, and Neon's pooler is what keeps that from exhausting the connection
@@ -111,21 +109,12 @@ Not configured? The admin's photo field says so plainly and upload is disabled.
 Every other part of the dashboard still works, and items simply show a
 placeholder instead of a photo.
 
-### SMS OTP (optional for development, required in production)
+### Resend (email delivery)
 
-| Provider | Set `SMS_PROVIDER` to | Notes |
-| --- | --- | --- |
-| None (development) | `console` | Code printed to the server log and shown on screen |
-| Fast2SMS | `fast2sms` | India, free trial credits. `SMS_PROVIDER_KEY` |
-| MSG91 | `msg91` | India. `SMS_PROVIDER_KEY`, `SMS_SENDER_ID`, `SMS_TEMPLATE_ID` |
-| Twilio | `twilio` | Global, trial credits. `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` |
-
-> **India:** transactional SMS needs **DLT registration** of your entity, sender
-> ID and message template with your provider before real numbers receive
-> anything. Until that clears, leave `SMS_PROVIDER=console`. For MSG91, set
-> `SMS_TEMPLATE_ID` to use the DLT-compliant flow route.
-
-Adding another provider is one function in [`lib/sms.ts`](./lib/sms.ts).
+Verify your sender domain in Resend and set `RESEND_API_KEY`. Set `EMAIL_FROM`
+when the sender differs from the default `no-reply@PLATFORM_DOMAIN`. Checkout
+codes, order bills, owner setup links and team password reset links use this
+sender. Verify each flow on staging before opening signups.
 
 ### Vercel — hosting (free)
 
@@ -151,9 +140,8 @@ Adding another provider is one function in [`lib/sms.ts`](./lib/sms.ts).
 | `HOST_PATTERN` | — | `flat` (default), `sub` or `nested` — see section 6 |
 | `RESTAURANT_SLUG` | — | Which restaurant row this deployment serves (default `demo`) |
 | `APP_TIMEZONE` | — | The restaurant's IANA time zone (default `Asia/Kolkata`). Sets when daily order numbers restart and what "today" means on the dashboard |
-| `SMS_PROVIDER` | — | `console` \| `fast2sms` \| `msg91` \| `twilio` |
-| `SMS_PROVIDER_KEY`, `SMS_SENDER_ID`, `SMS_TEMPLATE_ID` | — | Provider credentials |
-| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` | — | Twilio only |
+| `RESEND_API_KEY` | ✅ in prod | Sends checkout codes, order bills, setup links and password recovery links |
+| `EMAIL_FROM` | — | Verified sender override |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | — | Image uploads |
 
 Generate a secret: `openssl rand -base64 48`
@@ -167,7 +155,8 @@ Generate a secret: `openssl rand -base64 48`
 | `npm start` | **Check config, set up the database if needed, and run the app** |
 | `npm run dev` | Development server only, assuming the database is ready |
 | `npm run build` / `npm run serve` | Production build, then serve it |
-| `npm run doctor` | Check `.env`, the database, accounts, Cloudinary and SMS, and say what to fix |
+| `npm run doctor` | Check `.env`, the database, accounts, Cloudinary and email configuration |
+| `npm run test:integration` | Run checkout and account regressions against a local Postgres database named `regulr_test` |
 | `npm run db:owner` | Create the first owner account from `ADMIN_EMAIL` / `ADMIN_PASSWORD` (does nothing once one exists) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint (Next core-web-vitals) |
@@ -206,7 +195,7 @@ lib/
   data/                  cached read queries (restaurant, menu, offers, orders, guest)
   admin/                 resource registry, dashboard stats, API client
   offers.ts              eligibility + pricing (pure, no DB — safe in client bundles)
-  otp.ts sms.ts          verification and the pluggable SMS senders
+  otp.ts email.ts        email verification and transaction emails
   session.ts auth.ts     signed httpOnly cookies, admin credential check
   rate-limit.ts          fixed-window limiting, stored in Postgres
   money.ts               integer minor units in, formatted strings out
@@ -383,8 +372,8 @@ address otherwise. Changing the main address tells the owner to reprint.
 - **OTP:** 6 digits from `crypto.randomInt`, 5-minute expiry, 5 verify attempts,
   3 sends per restaurant per number per hour, plus a per-IP ceiling. Stored only
   as `sha256(code + mobile + otpPepper())` and compared with `timingSafeEqual`.
-  The plain code is returned to the browser **only** when
-  `SMS_PROVIDER=console`.
+  The plain code is returned to the browser only in development with the
+  console email provider.
 - **Input:** every request body is parsed by a Zod schema in
   [`lib/validation.ts`](./lib/validation.ts) before it reaches the database.
   Drizzle parameterises every query.
@@ -404,17 +393,17 @@ address otherwise. Changing the main address tells the owner to reprint.
   `form-action 'self'`, and host allow-lists for images and `connect-src`, so an
   injection still cannot load from or beacon to an arbitrary host. `/admin` and
   `/api` are disallowed in `robots.ts`.
-- **No self-service reset.** There is no public sign-up and the app cannot be
-  relied on to send email, so an owner sets a new password for anyone who
-  forgets theirs (Profile → Team → the reset button). That resets their
-  sessions too.
+- **Password recovery.** Owners can send a single-use reset link to a team
+  member’s email from Profile → Team. The platform console can issue an owner
+  reset link. Completed resets revoke old sessions.
 
-### Privacy (DPDP Act, 2023)
+### Customer data and privacy
 
-Checkout shows an explicit consent line and links to `/privacy`, which is
-generated from the restaurant profile. The dashboard's **Customers** module can
-delete a customer and their order history on request, which is the erasure right
-the Act requires.
+Checkout links to the restaurant’s privacy notice and asks for acknowledgement
+to process the order. Owners and managers can erase a customer record. Erasure
+removes the customer link and free-text notes from orders while preserving
+sales records. See the [release plan](./docs/PRODUCTION_READINESS.md) for the
+retention work needed before a paid launch.
 
 ---
 

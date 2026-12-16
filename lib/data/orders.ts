@@ -25,10 +25,10 @@ import { localDayKey } from '@/lib/time';
  * The day is the restaurant's local day (APP_TIMEZONE), not UTC's, so the
  * count restarts at local midnight rather than at 05:30 in India.
  */
-async function nextOrderNumber(restaurantId: string): Promise<string> {
+async function nextOrderNumber(restaurantId: string, executor: Pick<typeof db, 'execute'>): Promise<string> {
   const day = localDayKey();
   const key = `order:${restaurantId}:${day}`;
-  const rows = await db.execute(sql`
+  const rows = await executor.execute(sql`
     INSERT INTO counters (key, value) VALUES (${key}, 1)
     ON CONFLICT (key) DO UPDATE SET value = counters.value + 1, updated_at = now()
     RETURNING value
@@ -42,8 +42,10 @@ async function nextOrderNumber(restaurantId: string): Promise<string> {
 export type CreateOrderInput = {
   restaurantId: string;
   customerId: string;
+  checkout: { key: string; fingerprint: string } | null;
   tableId: string | null;
   note: string | null;
+  billEmail: string | null;
   lines: { item: MenuItem; quantity: number; note?: string | null }[];
   offer: Offer | null;
   freeItem: MenuItem | null;
@@ -68,10 +70,25 @@ export class OfferUnavailable extends Error {
   }
 }
 
+export class OrderAmountTooLarge extends Error {}
+export class OrderStatusConflict extends Error {}
+
 export type CreateOrderResult = {
   order: Order;
-  orderNumber: string;
+  replayed: boolean;
+  billEmail: string | null;
 };
+
+export async function findCheckoutOrder(
+  restaurantId: string,
+  customerId: string,
+  key: string,
+  executor: Pick<typeof db, 'query'> = db,
+) {
+  return executor.query.orders.findFirst({
+    where: and(eq(orders.restaurantId, restaurantId), eq(orders.customerId, customerId), eq(orders.checkoutKey, key)),
+  });
+}
 
 export async function createOrder(input: CreateOrderInput): Promise<CreateOrderResult> {
   const quoteLines: QuoteLine[] = input.lines.map((l) => ({
@@ -86,19 +103,32 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     freeItem: input.freeItem,
     taxPercent: input.taxPercent,
   });
+  if (quote.subtotal > 2_147_483_647 || quote.total > 2_147_483_647) {
+    throw new OrderAmountTooLarge();
+  }
 
-  const orderNumber = await nextOrderNumber(input.restaurantId);
+  return db.transaction(async (tx) => {
+    // Serialize retries for this customer before claiming an offer or writing an order.
+    await tx.select({ id: customers.id }).from(customers)
+      .where(and(eq(customers.id, input.customerId), eq(customers.restaurantId, input.restaurantId)))
+      .for('update');
+    if (input.checkout) {
+      const existing = await findCheckoutOrder(input.restaurantId, input.customerId, input.checkout.key, tx);
+      if (existing) return { order: existing, replayed: true, billEmail: null };
+    }
 
-  const created = await db.transaction(async (tx) => {
     // Before anything is written: take the offer row, and re-check the limits
     // against what it says now rather than what it said in the route.
     if (input.offer) await claimOffer(tx, input.offer.id, input.customerId);
+    const orderNumber = await nextOrderNumber(input.restaurantId, tx);
 
     const [order] = await tx
       .insert(orders)
       .values({
         restaurantId: input.restaurantId,
         orderNumber,
+        checkoutKey: input.checkout?.key ?? null,
+        checkoutFingerprint: input.checkout?.fingerprint ?? null,
         tableId: input.tableId,
         customerId: input.customerId,
         status: 'new',
@@ -124,7 +154,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     );
 
     // The guest just became a (returning) customer.
-    await tx
+    const [customer] = await tx
       .update(customers)
       .set({
         visitCount: sql`${customers.visitCount} + 1`,
@@ -132,7 +162,8 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
         lastVisitAt: new Date(),
         updatedAt: new Date(),
       })
-      .where(eq(customers.id, input.customerId));
+      .where(and(eq(customers.id, input.customerId), eq(customers.restaurantId, input.restaurantId)))
+      .returning({ email: customers.email });
 
     if (input.offer) {
       await tx
@@ -148,10 +179,8 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
       });
     }
 
-    return order;
+    return { order, replayed: false, billEmail: customer.email ?? input.billEmail };
   });
-
-  return { order: created, orderNumber };
 }
 
 /**
@@ -317,12 +346,24 @@ export async function updateOrderStatus(
   orderId: string,
   status: OrderStatus,
 ) {
+  const allowedFrom: Record<OrderStatus, OrderStatus[]> = {
+    new: ['new'],
+    preparing: ['new', 'preparing'],
+    ready: ['preparing', 'ready'],
+    served: ['ready', 'served'],
+    cancelled: ['new', 'preparing', 'ready', 'cancelled'],
+  };
+  const scope = and(eq(orders.restaurantId, restaurantId), eq(orders.id, orderId));
   const [row] = await db
     .update(orders)
-    .set({ status, updatedAt: new Date() })
-    .where(and(eq(orders.restaurantId, restaurantId), eq(orders.id, orderId)))
+    .set({ status, updatedAt: sql`case when ${orders.status} = ${status} then ${orders.updatedAt} else now() end` })
+    .where(and(scope, inArray(orders.status, allowedFrom[status])))
     .returning();
-  return row ?? null;
+  if (row) return row;
+
+  const [existing] = await db.select({ id: orders.id }).from(orders).where(scope);
+  if (existing) throw new OrderStatusConflict();
+  return null;
 }
 
 /** Live status for the guest's confirmation screen. */

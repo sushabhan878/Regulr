@@ -91,9 +91,15 @@ export const POST = handler(async (req: Request) => {
         offerMessage = 'That prize belongs to a different spin.';
       } else if (check.eligible) {
         offer = found;
-        if (found.type === 'free_item' && found.freeItemId) {
-          const map = await getMenuItemsByIds(r.id, [found.freeItemId]);
-          freeItem = map.get(found.freeItemId) ?? null;
+        if (found.type === 'free_item') {
+          const map = await getMenuItemsByIds(r.id, found.freeItemId ? [found.freeItemId] : []);
+          const item = found.freeItemId ? map.get(found.freeItemId) : null;
+          if (item?.isAvailable) {
+            freeItem = item;
+          } else {
+            offer = null;
+            offerMessage = 'The free item on this offer is off the menu at the moment.';
+          }
         }
       } else {
         offerMessage = INELIGIBLE_MESSAGES[check.reason];

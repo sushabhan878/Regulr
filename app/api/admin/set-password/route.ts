@@ -1,9 +1,8 @@
 import { badRequest, fail, handler, ok, parseBody, tooMany } from '@/lib/api';
-import { setPassword } from '@/lib/data/accounts';
 import { invalidateSessions } from '@/lib/data/session-check';
 import { hostServesSurface } from '@/lib/data/tenant';
 import { passwordProblem } from '@/lib/password';
-import { consumePasswordLink } from '@/lib/platform/password-links';
+import { resetPasswordFromLink } from '@/lib/platform/password-links';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
 import { setPasswordSchema } from '@/lib/validation';
 
@@ -30,12 +29,11 @@ export const POST = handler(async (req: Request) => {
   const problem = passwordProblem(data.password);
   if (problem) return badRequest(problem, { password: problem });
 
-  const spent = await consumePasswordLink(data.token);
+  const spent = await resetPasswordFromLink(data.token, data.password);
   if (!spent) {
     return fail(410, 'link_expired', 'This link has expired or was already used. Ask for a new one.');
   }
 
-  await setPassword(spent.userId, data.password);
   // Like any password change, this signs out every other device.
   invalidateSessions();
 

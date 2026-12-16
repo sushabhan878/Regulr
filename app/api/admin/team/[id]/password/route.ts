@@ -1,38 +1,25 @@
-import { badRequest, handler, notFound, ok, parseBody } from '@/lib/api';
+import { badRequest, handler, notFound, ok, serverError, tooMany } from '@/lib/api';
 import { adminContext } from '@/lib/auth';
-import { setPassword, teamFor } from '@/lib/data/accounts';
-import { invalidateSessions } from '@/lib/data/session-check';
-import { passwordProblem } from '@/lib/password';
-import { resetPasswordSchema } from '@/lib/validation';
+import { findUserById, teamFor } from '@/lib/data/accounts';
+import { platformAdminUrl } from '@/lib/data/urls';
+import { sendEmail } from '@/lib/email';
+import { issuePasswordLink, passwordLinkPath } from '@/lib/platform/password-links';
+import { passwordResetEmail } from '@/lib/platform/signup-emails';
+import { rateLimit } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
-/**
- * An owner sets a new password for someone on the team.
- *
- * There is no self-service reset: no public sign-up, and an email the app
- * cannot send is a worse answer than asking the person who hired them. Without
- * this a forgotten staff password would mean deleting the account and making
- * it again, losing who they are.
- */
+/** Owners can send a reset link to a teammate's own inbox. */
 export const POST = handler(
-  async (req: Request, { params }: { params: Promise<{ id: string }> }) => {
+  async (_req: Request, { params }: { params: Promise<{ id: string }> }) => {
     const ctx = await adminContext();
     if (!ctx.ok) return ctx.response;
     if (ctx.session.role !== 'owner') {
       return badRequest('Only an owner can reset someone else\u2019s password.');
     }
 
-    const { data, response } = await parseBody(req, resetPasswordSchema);
-    if (response) return response;
-
-    const problem = passwordProblem(data.password);
-    if (problem) return badRequest(problem, { password: problem });
-
     const { id } = await params;
 
-    // Looked up within this restaurant's team, so a membership id belonging to
-    // another tenant cannot be used to take over an account there.
     const target = (await teamFor(ctx.restaurant.id)).find(
       (m) => m.membershipId === id,
     );
@@ -44,13 +31,19 @@ export const POST = handler(
       );
     }
 
-    await setPassword(target.userId, data.password);
-    // They are signed out everywhere, which is the point of a reset.
-    invalidateSessions();
+    const user = await findUserById(target.userId);
+    if (!user?.isActive || user.isPlatformAdmin) return notFound('Password reset is unavailable for this account.');
+    const limit = await rateLimit(`team:password:${user.id}`, 3, 3600);
+    if (!limit.ok) return tooMany('Too many reset requests. Please try again later.', limit.retryAfterSeconds);
+
+    const { token } = await issuePasswordLink({ userId: user.id, createdBy: ctx.session.sub, purpose: 'reset' });
+    const url = new URL(passwordLinkPath(token), platformAdminUrl(ctx.restaurant.slug)).toString();
+    const sent = await sendEmail(passwordResetEmail(user.email, url));
+    if (!sent.ok) return serverError('The reset email could not be sent. Please try again later.');
 
     return ok({
-      status: 'reset',
-      message: `New password set for ${target.name || target.email}. Share it with them and ask them to change it.`,
+      status: 'sent',
+      message: `Password reset link sent to ${target.email}.`,
     });
   },
 );

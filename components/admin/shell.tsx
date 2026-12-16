@@ -70,7 +70,11 @@ export function AdminShell({
 
   const nav = (
     <nav className="flex flex-col gap-0.5 p-2" aria-label="Dashboard">
-      {NAV.filter((item) => item.href !== '/admin/website' || showWebsiteEditor).map((item) => (
+      {NAV.filter((item) => {
+        if (item.href === '/admin/website') return showWebsiteEditor;
+        if (item.href === '/admin/customers') return role !== 'staff';
+        return true;
+      }).map((item) => (
         <Link
           key={item.href}
           href={item.href}

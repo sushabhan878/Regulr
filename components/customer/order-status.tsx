@@ -79,7 +79,7 @@ export function OrderStatusView({
           <p className="mx-auto mt-3 inline-flex max-w-full items-center gap-2 rounded-pill bg-surface-2 px-3.5 py-1.5 text-[12.5px] text-muted">
             <Icon name="note" size={14} className="shrink-0" />
             <span className="truncate">
-              Bill emailed to <b className="font-semibold text-fg">{billEmail}</b>
+              Billing email <b className="font-semibold text-fg">{billEmail}</b>
             </span>
           </p>
         )}

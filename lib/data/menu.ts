@@ -47,12 +47,17 @@ export const getMenu = (restaurantId: string) => load(restaurantId);
 export async function getMenuItemsByIds(restaurantId: string, ids: string[]) {
   if (ids.length === 0) return new Map<string, MenuItem>();
   const rows = await db
-    .select()
+    .select({ item: menuItems })
     .from(menuItems)
+    .innerJoin(categories, and(
+      eq(categories.id, menuItems.categoryId),
+      eq(categories.restaurantId, restaurantId),
+      eq(categories.isActive, true),
+    ))
     .where(
       and(eq(menuItems.restaurantId, restaurantId), inArray(menuItems.id, ids)),
     );
-  return new Map(rows.map((r) => [r.id, r]));
+  return new Map(rows.map(({ item }) => [item.id, item]));
 }
 
 /**

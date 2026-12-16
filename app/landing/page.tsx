@@ -9,7 +9,7 @@ const LOOP = ['Scan', 'Order', 'Serve', 'Remember', 'Reward', 'Return'];
 
 const STEPS = [
   { title: 'Tell us about your restaurant', body: 'Your restaurant’s name and how to reach you. Two minutes.' },
-  { title: 'Get your dashboard', body: 'It is ready straight away, and your login details arrive by email.' },
+  { title: 'Get your dashboard', body: 'We’ll email you a link to set your password and open your dashboard.' },
   { title: 'Print your QR codes', body: 'Add your dishes and photos, print the codes from the dashboard, and take your first order.' },
 ];
 

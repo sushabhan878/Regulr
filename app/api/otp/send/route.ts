@@ -1,15 +1,14 @@
 import { and, eq } from 'drizzle-orm';
-import { cookies } from 'next/headers';
 import { after } from 'next/server';
 import { db } from '@/db';
 import { customers } from '@/db/schema';
-import { handler, notFound, ok, parseBody, serverError, tooMany } from '@/lib/api';
+import { badRequest, handler, notFound, ok, parseBody, serverError, tooMany } from '@/lib/api';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
 import { getRestaurant } from '@/lib/data/restaurant';
+import { getGuest } from '@/lib/data/guest';
 import { sweepWhenDue } from '@/lib/housekeeping';
 import { sendOtp } from '@/lib/otp';
 import { otpSendSchema } from '@/lib/validation';
-import { CUSTOMER_COOKIE, verifyCustomerToken } from '@/lib/session';
 import { maskEmail } from '@/lib/utils';
 
 export const POST = handler(async (req: Request) => {
@@ -20,9 +19,8 @@ export const POST = handler(async (req: Request) => {
   if (response) return response;
 
   // Already-verified device on the same number: no code needed.
-  const jar = await cookies();
-  const session = await verifyCustomerToken(jar.get(CUSTOMER_COOKIE)?.value);
-  if (session?.mobile === data.mobile && session.restaurantId === r.id) {
+  const guest = await getGuest(r.id);
+  if (guest?.mobile === data.mobile && guest.mobileVerifiedAt) {
     return ok({ status: 'already_verified' });
   }
 
@@ -46,8 +44,11 @@ export const POST = handler(async (req: Request) => {
   // inbox and sign in as that guest. A new number uses the email typed.
   const known = await db.query.customers.findFirst({
     where: and(eq(customers.restaurantId, r.id), eq(customers.mobile, data.mobile)),
-    columns: { email: true },
+    columns: { email: true, mobileVerifiedAt: true },
   });
+  if (known?.mobileVerifiedAt && !known.email) {
+    return badRequest('Ask the restaurant for help signing in with these details.');
+  }
   const target = known?.email ?? data.email;
 
   const result = await sendOtp(r.id, data.mobile, target, r.name);

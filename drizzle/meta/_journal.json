@@ -64,6 +64,20 @@
       "when": 1797248506663,
       "tag": "0008_website_builder",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797403900420,
+      "tag": "0009_checkout_retries_and_consent",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797404471716,
+      "tag": "0010_retain_anonymized_sales",
+      "breakpoints": true
     }
   ]
 }

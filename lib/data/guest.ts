@@ -30,14 +30,7 @@ export async function getActiveTable(
 ): Promise<DiningTable | null> {
   const jar = await cookies();
   const token = jar.get(TABLE_COOKIE)?.value;
-  if (!token) return null;
-  const row = await db.query.diningTables.findFirst({
-    where: and(
-      eq(diningTables.restaurantId, restaurantId),
-      eq(diningTables.qrToken, token),
-    ),
-  });
-  return row ?? null;
+  return token ? getTableByToken(restaurantId, token) : null;
 }
 
 export async function getTableByToken(restaurantId: string, token: string) {
@@ -45,6 +38,7 @@ export async function getTableByToken(restaurantId: string, token: string) {
     where: and(
       eq(diningTables.restaurantId, restaurantId),
       eq(diningTables.qrToken, token),
+      eq(diningTables.isActive, true),
     ),
   });
   return row ?? null;

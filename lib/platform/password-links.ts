@@ -6,10 +6,11 @@
  * nothing. The owner is the only person who ever knows their password.
  */
 import { createHash } from 'node:crypto';
-import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, gte, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { passwordTokens, users } from '@/db/schema';
 import { randomToken } from '@/lib/admin/tokens';
+import { hashPassword } from '@/lib/password';
 
 export const LINK_TTL_HOURS = 48;
 
@@ -33,6 +34,7 @@ export async function issuePasswordLink(input: {
   const expiresAt = new Date(Date.now() + LINK_TTL_HOURS * 60 * 60 * 1000);
 
   await db.transaction(async (tx) => {
+    await tx.select({ id: users.id }).from(users).where(eq(users.id, input.userId)).for('update');
     await tx
       .delete(passwordTokens)
       .where(and(eq(passwordTokens.userId, input.userId), isNull(passwordTokens.usedAt)));
@@ -42,6 +44,7 @@ export async function issuePasswordLink(input: {
       purpose: input.purpose ?? 'setup',
       expiresAt,
       createdBy: input.createdBy ?? null,
+      createdAt: sql`clock_timestamp()`,
     });
   });
 
@@ -66,6 +69,9 @@ export async function peekPasswordLink(
         eq(passwordTokens.tokenHash, digest(token)),
         isNull(passwordTokens.usedAt),
         gt(passwordTokens.expiresAt, sql`now()`),
+        gte(passwordTokens.createdAt, users.passwordChangedAt),
+        eq(users.isActive, true),
+        or(eq(passwordTokens.purpose, 'reset'), eq(users.passwordHash, NO_PASSWORD)),
       ),
     )
     .limit(1);
@@ -73,28 +79,41 @@ export async function peekPasswordLink(
 }
 
 /**
- * Spend a link. One statement checks and stamps it, so two clicks racing each
- * other cannot both get a user id back.
+ * Spend a link and change the password in the same transaction. The account
+ * lock also serializes this with issuance and other password changes.
  */
-export async function consumePasswordLink(
+export async function resetPasswordFromLink(
   token: string,
-): Promise<{ userId: string; email: string } | null> {
+  password: string,
+): Promise<{ email: string } | null> {
   if (!token || token.length > 200) return null;
-  const spent = await db
-    .update(passwordTokens)
-    .set({ usedAt: new Date(), updatedAt: new Date() })
-    .where(
-      and(
-        eq(passwordTokens.tokenHash, digest(token)),
-        isNull(passwordTokens.usedAt),
-        gt(passwordTokens.expiresAt, sql`now()`),
-      ),
-    )
-    .returning({ userId: passwordTokens.userId });
-  if (spent.length === 0) return null;
+  const tokenHash = digest(token);
+  const link = await db.query.passwordTokens.findFirst({
+    columns: { userId: true },
+    where: and(eq(passwordTokens.tokenHash, tokenHash), isNull(passwordTokens.usedAt), gt(passwordTokens.expiresAt, sql`now()`)),
+  });
+  if (!link) return null;
+  const passwordHash = await hashPassword(password);
 
-  const user = await db.query.users.findFirst({ where: eq(users.id, spent[0].userId) });
-  return user ? { userId: user.id, email: user.email } : null;
+  return db.transaction(async (tx) => {
+    const [user] = await tx.select({ email: users.email, passwordHash: users.passwordHash, passwordChangedAt: users.passwordChangedAt })
+      .from(users).where(and(eq(users.id, link.userId), eq(users.isActive, true))).for('update');
+    if (!user) return null;
+    const now = new Date();
+    const [spent] = await tx.update(passwordTokens).set({ usedAt: now, updatedAt: now }).where(and(
+      eq(passwordTokens.tokenHash, tokenHash),
+      eq(passwordTokens.userId, link.userId),
+      isNull(passwordTokens.usedAt),
+      gt(passwordTokens.expiresAt, sql`now()`),
+      gte(passwordTokens.createdAt, user.passwordChangedAt),
+      user.passwordHash === NO_PASSWORD ? undefined : eq(passwordTokens.purpose, 'reset'),
+    )).returning({ id: passwordTokens.id });
+    if (!spent) return null;
+
+    await tx.update(users).set({ passwordHash, passwordChangedAt: now, updatedAt: now })
+      .where(eq(users.id, link.userId));
+    return { email: user.email };
+  });
 }
 
 /**

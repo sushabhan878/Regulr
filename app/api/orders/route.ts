@@ -1,9 +1,10 @@
+import { createHash } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { after } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { customers } from '@/db/schema';
-import { badRequest, handler, notFound, ok, parseBody, tooMany, unauthorized } from '@/lib/api';
+import { diningTables, type Order, type Restaurant } from '@/db/schema';
+import { badRequest, fail, handler, notFound, ok, parseBody, tooMany, unauthorized } from '@/lib/api';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
 import { getDeviceId, getGuest, getTableByToken } from '@/lib/data/guest';
 import { getMenuItemsByIds } from '@/lib/data/menu';
@@ -12,7 +13,7 @@ import {
   prizeWinCount,
   redemptionCount,
 } from '@/lib/data/offers';
-import { createOrder, getOrderDetail, OfferUnavailable } from '@/lib/data/orders';
+import { createOrder, findCheckoutOrder, getOrderDetail, OfferUnavailable, OrderAmountTooLarge } from '@/lib/data/orders';
 import { siteUrls } from '@/lib/data/urls';
 import { billEmail } from '@/lib/bill-email';
 import { sendEmail } from '@/lib/email';
@@ -20,8 +21,7 @@ import { maskEmail } from '@/lib/utils';
 import { getRestaurant } from '@/lib/data/restaurant';
 import { INELIGIBLE_MESSAGES, checkEligibility } from '@/lib/offers';
 import { TABLE_COOKIE } from '@/lib/session';
-import type { Restaurant } from '@/db/schema';
-import { createOrderSchema } from '@/lib/validation';
+import { createOrderSchema, uuid } from '@/lib/validation';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,6 +36,18 @@ export const POST = handler(async (req: Request) => {
 
   const { data, response } = await parseBody(req, createOrderSchema);
   if (response) return response;
+
+  const rawKey = req.headers.get('idempotency-key');
+  const key = rawKey === null ? null : uuid.safeParse(rawKey);
+  if (key && !key.success) return badRequest('Invalid checkout key.');
+  const checkout = key?.success ? {
+    key: key.data,
+    fingerprint: createHash('sha256').update(JSON.stringify(data)).digest('hex'),
+  } : null;
+  if (checkout) {
+    const existing = await findCheckoutOrder(r.id, guest.id, checkout.key);
+    if (existing) return replayOrder(existing, checkout.fingerprint);
+  }
 
   // Spam shield: per guest and per network.
   const perGuest = await rateLimit(`order:guest:${guest.id}`, 5, 10 * 60);
@@ -129,43 +141,38 @@ export const POST = handler(async (req: Request) => {
   const jar = await cookies();
   const token = data.tableToken ?? jar.get(TABLE_COOKIE)?.value ?? null;
   const table = token ? await getTableByToken(r.id, token) : null;
+  if (token && !table) return badRequest('This table QR code is no longer active. Scan your table’s current code or ask a member of staff.');
 
   /* ------------------------------- write --------------------------------- */
 
-  let order;
+  let result;
   try {
-    ({ order } = await createOrder({
+    result = await createOrder({
       restaurantId: r.id,
       customerId: guest.id,
+      checkout,
       tableId: table?.id ?? null,
       note: data.note ?? null,
+      billEmail: data.email ?? null,
       lines,
       offer,
       freeItem,
       taxPercent: r.taxPercent,
-    }));
+    });
   } catch (e) {
     // Somebody else took the last redemption while this order was being
     // priced. Nothing was written; say so in the offer's own words.
     if (e instanceof OfferUnavailable) {
       return badRequest(INELIGIBLE_MESSAGES[e.reason]);
     }
+    if (e instanceof OrderAmountTooLarge) return badRequest('This order is too large. Please ask a member of staff.');
     throw e;
   }
 
   /* ------------------------------- bill --------------------------------- */
 
-  // A guest verified before emails were collected has none on file: the
-  // address they typed at checkout becomes theirs. One already on file is
-  // never replaced from here - it is where their sign-in codes go.
-  let billTo = guest.email;
-  if (!billTo && data.email) {
-    billTo = data.email;
-    await db
-      .update(customers)
-      .set({ email: data.email, updatedAt: new Date() })
-      .where(eq(customers.id, guest.id));
-  }
+  const { order, billEmail: billTo } = result;
+  if (result.replayed && checkout) return replayOrder(order, checkout.fingerprint);
 
   // After the response: the guest should not wait on the mail provider, and
   // a failed send must not look like a failed order.
@@ -174,22 +181,34 @@ export const POST = handler(async (req: Request) => {
     after(() => sendBill(r, order.id, to, guest.name));
   }
 
-  return ok(
-    {
-      id: order.id,
-      orderNumber: order.orderNumber,
-      status: order.status,
-      subtotal: order.subtotal,
-      discount: order.discount,
-      tax: order.tax,
-      total: order.total,
-      tableNumber: table?.number ?? null,
-      /** Masked: where the bill is being emailed, if anywhere. */
-      billSentTo: billTo ? maskEmail(billTo) : null,
-    },
-    { status: 201 },
-  );
+  return orderResponse(order, table?.number ?? null, billTo, 201);
 });
+
+async function replayOrder(order: Order, fingerprint: string) {
+  if (order.checkoutFingerprint !== fingerprint) {
+    return fail(409, 'checkout_conflict', 'This checkout key was already used for a different order.');
+  }
+  const table = order.tableId ? await db.query.diningTables.findFirst({
+    columns: { number: true },
+    where: and(eq(diningTables.id, order.tableId), eq(diningTables.restaurantId, order.restaurantId)),
+  }) : null;
+  return orderResponse(order, table?.number ?? null, null, 200);
+}
+
+function orderResponse(order: Order, tableNumber: number | null, billEmail: string | null, status: number) {
+  return ok({
+    id: order.id,
+    orderNumber: order.orderNumber,
+    status: order.status,
+    subtotal: order.subtotal,
+    discount: order.discount,
+    tax: order.tax,
+    total: order.total,
+    tableNumber,
+    /** Masked: where the bill is queued to be emailed, if anywhere. */
+    billSentTo: billEmail ? maskEmail(billEmail) : null,
+  }, { status });
+}
 
 async function sendBill(r: Restaurant, orderId: string, to: string, guestName: string) {
   try {

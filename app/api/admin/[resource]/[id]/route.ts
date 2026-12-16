@@ -1,6 +1,7 @@
-import { badRequest, handler, notFound, ok, parseBody } from '@/lib/api';
+import { badRequest, fail, handler, notFound, ok, parseBody } from '@/lib/api';
 import { adminContext } from '@/lib/auth';
-import { RESOURCES, invalidate } from '@/lib/admin/resources';
+import { CustomerHasOpenOrders, RESOURCES, invalidate } from '@/lib/admin/resources';
+import { OrderStatusConflict } from '@/lib/data/orders';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,7 +41,15 @@ export const PUT = handler(async (req: Request, ctx: Ctx) => {
 
   // The id is always paired with the session's restaurant, so a guessed id
   // from another tenant finds nothing rather than updating someone else's row.
-  const row = await def.update.run(auth.restaurant.id, id, data as never);
+  let row;
+  try {
+    row = await def.update.run(auth.restaurant.id, id, data as never);
+  } catch (err) {
+    if (err instanceof OrderStatusConflict) {
+      return fail(409, 'order_status_conflict', 'This order is no longer at that step. Refresh the order board.');
+    }
+    throw err;
+  }
   if (!row) return notFound('That record no longer exists.');
   invalidate(def.tags);
   return ok({ data: row });
@@ -63,7 +72,15 @@ export const DELETE = handler(async (_req: Request, ctx: Ctx) => {
   const auth = await adminContext({ write: true });
   if (!auth.ok) return auth.response;
 
-  const row = await def.remove(auth.restaurant.id, id);
+  let row;
+  try {
+    row = await def.remove(auth.restaurant.id, id);
+  } catch (err) {
+    if (err instanceof CustomerHasOpenOrders) {
+      return fail(409, 'open_orders', 'Finish or cancel this customer’s open orders before erasing their details.');
+    }
+    throw err;
+  }
   if (!row) return notFound('That record no longer exists.');
   invalidate(def.tags);
   return ok({ data: row });

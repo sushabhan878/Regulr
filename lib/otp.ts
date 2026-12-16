@@ -6,7 +6,7 @@
  * only where the code goes (the send route decides which address).
  */
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
-import { and, desc, eq, isNull, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { otpRequests } from '@/db/schema';
 import { sendEmail } from './email';
@@ -55,24 +55,21 @@ export async function sendOtp(
   const code = String(randomInt(0, 10 ** OTP_LENGTH)).padStart(OTP_LENGTH, '0');
   const expiresAt = new Date(Date.now() + OTP_TTL_SECONDS * 1000);
 
-  // Any older pending code for this number is spent.
-  await db
-    .update(otpRequests)
-    .set({ consumedAt: new Date() })
-    .where(
-      and(
-        eq(otpRequests.restaurantId, restaurantId),
-        eq(otpRequests.mobile, mobile),
-        isNull(otpRequests.consumedAt),
-      ),
-    );
-
-  await db.insert(otpRequests).values({
-    restaurantId,
-    mobile,
-    email,
-    codeHash: hashCode(code, mobile),
-    expiresAt,
+  await db.transaction(async (tx) => {
+    // Resends for one number must replace the previous code in sequence.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`otp:${restaurantId}:${mobile}`}, 0))`);
+    await tx.update(otpRequests).set({ consumedAt: new Date() }).where(and(
+      eq(otpRequests.restaurantId, restaurantId),
+      eq(otpRequests.mobile, mobile),
+      isNull(otpRequests.consumedAt),
+    ));
+    await tx.insert(otpRequests).values({
+      restaurantId,
+      mobile,
+      email,
+      codeHash: hashCode(code, mobile),
+      expiresAt,
+    });
   });
 
   const sent = await sendEmail(
@@ -103,8 +100,9 @@ export async function verifyOtp(
   restaurantId: string,
   mobile: string,
   code: string,
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
 ): Promise<VerifyOutcome> {
-  const row = await db.query.otpRequests.findFirst({
+  const row = await tx.query.otpRequests.findFirst({
     where: and(
       eq(otpRequests.restaurantId, restaurantId),
       eq(otpRequests.mobile, mobile),
@@ -127,10 +125,15 @@ export async function verifyOtp(
    * the WHERE clause exactly five of them can match, however they are timed,
    * and the sixth updates nothing and comes back empty.
    */
-  const claimed = await db
+  const claimed = await tx
     .update(otpRequests)
     .set({ attempts: sql`${otpRequests.attempts} + 1` })
-    .where(and(eq(otpRequests.id, row.id), lt(otpRequests.attempts, OTP_MAX_ATTEMPTS)))
+    .where(and(
+      eq(otpRequests.id, row.id),
+      lt(otpRequests.attempts, OTP_MAX_ATTEMPTS),
+      isNull(otpRequests.consumedAt),
+      gt(otpRequests.expiresAt, new Date()),
+    ))
     .returning({ attempts: otpRequests.attempts });
 
   if (claimed.length === 0) return { ok: false, reason: 'too_many_attempts' };
@@ -141,7 +144,7 @@ export async function verifyOtp(
 
   if (!match) return { ok: false, reason: 'wrong_code' };
 
-  await db
+  await tx
     .update(otpRequests)
     .set({ consumedAt: new Date() })
     .where(eq(otpRequests.id, row.id));

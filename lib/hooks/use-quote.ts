@@ -52,16 +52,20 @@ export function useQuote(lines: CartLine[], offer: SelectedOffer | null) {
   ]);
 
   useEffect(() => {
+    const mine = ++seq.current;
     if (lines.length === 0) {
       setQuote(null);
+      setLoading(false);
       return;
     }
-    const mine = ++seq.current;
+    const controller = new AbortController();
+    setQuote(null);
     setLoading(true);
     const timer = setTimeout(async () => {
       try {
         const res = await fetch('/api/quote', {
           method: 'POST',
+          signal: controller.signal,
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
             items: lines.map((l) => ({
@@ -76,13 +80,16 @@ export function useQuote(lines: CartLine[], offer: SelectedOffer | null) {
         const data = (await res.json()) as Quote;
         if (mine === seq.current && res.ok) setQuote(data);
       } catch {
-        /* keep the last good quote on a flaky connection */
+        /* Order placement checks pricing again if the quote could not load. */
       } finally {
         if (mine === seq.current) setLoading(false);
       }
     }, 220);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature]);
 

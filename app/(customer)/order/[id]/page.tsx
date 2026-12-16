@@ -5,6 +5,7 @@ import { EmptyState } from '@/components/ui/empty';
 import { getGuest } from '@/lib/data/guest';
 import { getOrderDetail } from '@/lib/data/orders';
 import { requireRestaurant } from '@/lib/data/restaurant';
+import { uuid } from '@/lib/validation';
 
 export const metadata: Metadata = { title: 'Your order' };
 export const dynamic = 'force-dynamic';
@@ -17,7 +18,7 @@ export default async function OrderPage({
   const { id } = await params;
   const restaurant = await requireRestaurant();
   const [order, guest] = await Promise.all([
-    getOrderDetail(restaurant.id, id),
+    uuid.safeParse(id).success ? getOrderDetail(restaurant.id, id) : null,
     getGuest(restaurant.id),
   ]);
 

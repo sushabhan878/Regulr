@@ -14,13 +14,12 @@ export default async function PrivacyPage() {
       <article className="space-y-4 px-4 py-5 text-[14px] leading-relaxed text-muted">
         <p>
           This notice explains what {r.name} collects when you order from your
-          table, and what you can ask us to do with it. It is written to meet
-          India&apos;s Digital Personal Data Protection Act, 2023.
+          table, and how to contact the restaurant about your information.
         </p>
 
         <Section title="What we collect">
           <ul className="list-disc space-y-1 pl-5">
-            <li>Your name, date of birth and mobile number.</li>
+            <li>Your name, email address, mobile number and optional date of birth.</li>
             <li>The orders you place, their amounts and the table you sat at.</li>
             <li>Offers you redeem, and prizes you win in the games.</li>
           </ul>
@@ -29,10 +28,10 @@ export default async function PrivacyPage() {
         <Section title="Why we collect it">
           <ul className="list-disc space-y-1 pl-5">
             <li>To send your order to the kitchen and attach it to your table.</li>
-            <li>To verify that the mobile number is yours, by one-time code.</li>
+            <li>To verify your email address with a one-time code and email your bill.</li>
             <li>
               To recognise you on your next visit, so you do not re-enter
-              anything, and to send birthday and returning-guest offers.
+              anything, and to show offers you qualify for during your visit.
             </li>
           </ul>
         </Section>
@@ -48,7 +47,7 @@ export default async function PrivacyPage() {
         <Section title="How long we keep it">
           <p>
             Order history and your customer record are kept while you remain a
-            customer. One-time codes are deleted within two days.
+            customer. Expired one-time code records are cleared periodically.
           </p>
         </Section>
 
@@ -63,8 +62,7 @@ export default async function PrivacyPage() {
             ) : (
               'the restaurant'
             )}
-            {r.phone ? ` or call ${r.phone}` : ''}. We action deletion requests on
-            the same day.
+            {r.phone ? ` or call ${r.phone}` : ''}.
           </p>
         </Section>
 

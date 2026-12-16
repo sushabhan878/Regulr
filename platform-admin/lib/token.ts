@@ -2,7 +2,8 @@
  * The console's signed cookie: jose only, no database and no Node APIs, so
  * the edge middleware can check it. lib/session.ts adds the database check.
  */
-import { SignJWT, jwtVerify } from 'jose';
+import { SignJWT } from 'jose/jwt/sign';
+import { jwtVerify } from 'jose/jwt/verify';
 
 export type Operator = { id: string; email: string; name: string | null };
 

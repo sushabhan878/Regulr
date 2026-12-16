@@ -10,6 +10,7 @@
  *   cents). Never floats. Use lib/money.ts to convert and format.
  */
 import {
+  bigint,
   boolean,
   date,
   index,
@@ -309,9 +310,9 @@ export const customers = pgTable(
     mobileVerifiedAt: timestamp('mobile_verified_at', { withTimezone: true }),
     visitCount: integer('visit_count').notNull().default(0),
     /** Minor units. */
-    totalSpent: integer('total_spent').notNull().default(0),
+    totalSpent: bigint('total_spent', { mode: 'number' }).notNull().default(0),
     lastVisitAt: timestamp('last_visit_at', { withTimezone: true }),
-    marketingConsent: boolean('marketing_consent').notNull().default(true),
+    marketingConsent: boolean('marketing_consent').notNull().default(false),
     ...timestamps,
   },
   (t) => [
@@ -399,12 +400,12 @@ export const orders = pgTable(
       .notNull()
       .references(() => restaurants.id, { onDelete: 'cascade' }),
     orderNumber: text('order_number').notNull(),
+    checkoutKey: uuid('checkout_key'),
+    checkoutFingerprint: text('checkout_fingerprint'),
     tableId: uuid('table_id').references(() => diningTables.id, {
       onDelete: 'set null',
     }),
-    customerId: uuid('customer_id')
-      .notNull()
-      .references(() => customers.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'set null' }),
     status: orderStatusEnum('status').notNull().default('new'),
     /** All minor units. */
     subtotal: integer('subtotal').notNull(),
@@ -424,6 +425,7 @@ export const orders = pgTable(
     ),
     index('orders_status_idx').on(t.restaurantId, t.status, t.createdAt),
     index('orders_customer_idx').on(t.customerId),
+    uniqueIndex('orders_checkout_key').on(t.restaurantId, t.customerId, t.checkoutKey),
   ],
 );
 

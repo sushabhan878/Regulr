@@ -19,7 +19,7 @@ export default function SignupPage() {
             Get your restaurant <span className="lp-serif lp-grad">online.</span>
           </h1>
           <p className="mt-6 max-w-md text-[17px] leading-relaxed text-muted">
-            Tell us a little about your place. We set up your dashboard straight away and email you your login details.
+            Tell us a little about your place. We’ll set up your dashboard and email you a link to choose your password.
           </p>
           <ul className="mt-9 space-y-4 text-[16px]">
             {['No app for guests to install', 'Your menu, your prices, changed any time', 'Your customer list, yours to export'].map(

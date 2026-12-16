@@ -1,11 +1,13 @@
+import { redirect } from 'next/navigation';
 import { CustomersTable } from '@/components/admin/customers-table';
 import { PageTitle } from '@/components/admin/page-title';
-import { adminPageContext } from '@/lib/auth';
+import { adminPageContext, canEdit } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export default async function CustomersAdminPage() {
-  const { restaurant } = await adminPageContext();
+  const { restaurant, session } = await adminPageContext();
+  if (!canEdit(session)) redirect('/admin/orders');
   return (
     <>
       <PageTitle

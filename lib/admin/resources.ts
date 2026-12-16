@@ -4,7 +4,7 @@
  * `/api/admin/[resource]/[id]` dispatch through this map, so adding a resource
  * means adding an entry here, not a new pair of route files.
  */
-import { and, asc, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { revalidateTag } from 'next/cache';
 import type { ZodSchema } from 'zod';
 import { db } from '@/db';
@@ -15,7 +15,9 @@ import {
   menuItems,
   offerRedemptions,
   offers,
+  orderItems,
   orders,
+  otpRequests,
 } from '@/db/schema';
 import { TAGS, type CacheTag } from '@/lib/cache';
 import { toMinor } from '@/lib/money';
@@ -26,7 +28,7 @@ import {
   orderStatusSchema,
   tableSchema,
 } from '@/lib/validation';
-import { getOrderDetail, listOrders } from '@/lib/data/orders';
+import { getOrderDetail, listOrders, updateOrderStatus } from '@/lib/data/orders';
 import { randomToken } from './tokens';
 
 export type ResourceDef = {
@@ -53,6 +55,8 @@ export type ResourceDef = {
 };
 
 const touch = () => ({ updatedAt: new Date() });
+
+export class CustomerHasOpenOrders extends Error {}
 
 /* ------------------------------- categories ------------------------------ */
 
@@ -360,14 +364,26 @@ const customersResource: ResourceDef = {
       .orderBy(desc(customers.lastVisitAt), desc(customers.createdAt))
       .limit(500);
   },
-  /** DPDP: the owner must be able to erase a customer on request. */
-  remove: async (restaurantId, id) => {
-    const [row] = await db
-      .delete(customers)
-      .where(and(eq(customers.restaurantId, restaurantId), eq(customers.id, id)))
-      .returning();
-    return row ?? null;
-  },
+  remove: (restaurantId, id) => db.transaction(async (tx) => {
+    const belongsToCustomer = and(eq(customers.restaurantId, restaurantId), eq(customers.id, id));
+    const [customer] = await tx.select({ mobile: customers.mobile }).from(customers).where(belongsToCustomer).for('update');
+    if (!customer) return null;
+
+    const belongsToOrder = and(eq(orders.restaurantId, restaurantId), eq(orders.customerId, id));
+    const [openOrder] = await tx.select({ id: orders.id }).from(orders).where(and(
+      belongsToOrder, inArray(orders.status, ['new', 'preparing', 'ready']),
+    )).limit(1);
+    if (openOrder) throw new CustomerHasOpenOrders();
+
+    const customerOrders = tx.select({ id: orders.id }).from(orders).where(belongsToOrder);
+    await tx.update(orderItems).set({ note: null }).where(and(
+      eq(orderItems.restaurantId, restaurantId), inArray(orderItems.orderId, customerOrders),
+    ));
+    await tx.update(orders).set({ note: null, checkoutKey: null, checkoutFingerprint: null }).where(belongsToOrder);
+    await tx.delete(otpRequests).where(and(eq(otpRequests.restaurantId, restaurantId), eq(otpRequests.mobile, customer.mobile)));
+    const [removed] = await tx.delete(customers).where(belongsToCustomer).returning({ id: customers.id });
+    return removed;
+  }),
 };
 
 /* --------------------------------- orders -------------------------------- */
@@ -386,14 +402,8 @@ const ordersResource: ResourceDef = {
   getOne: (restaurantId, id) => getOrderDetail(restaurantId, id),
   update: {
     schema: orderStatusSchema,
-    run: async (restaurantId, id, body: typeof orderStatusSchema._output) => {
-      const [row] = await db
-        .update(orders)
-        .set({ status: body.status, ...touch() })
-        .where(and(eq(orders.restaurantId, restaurantId), eq(orders.id, id)))
-        .returning();
-      return row ?? null;
-    },
+    run: (restaurantId, id, body: typeof orderStatusSchema._output) =>
+      updateOrderStatus(restaurantId, id, body.status),
   },
 };
 

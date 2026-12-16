@@ -56,7 +56,7 @@ export async function getDashboardStats(
     SELECT
       (SELECT count(*)::int FROM live
         WHERE created_at >= date_trunc('day', now(), ${tz}))                AS today_orders,
-      (SELECT COALESCE(sum(total), 0)::int FROM live
+      (SELECT COALESCE(sum(total), 0)::float8 FROM live
         WHERE created_at >= date_trunc('day', now(), ${tz}))                AS today_revenue,
       (SELECT count(DISTINCT customer_id)::int FROM live
         WHERE created_at >= date_trunc('day', now(), ${tz}))                AS today_guests,
@@ -76,7 +76,7 @@ export async function getDashboardStats(
       (SELECT count(*)::int FROM offer_redemptions
         WHERE restaurant_id = ${restaurantId}
           AND created_at >= date_trunc('month', now(), ${tz}))              AS offer_redemptions,
-      (SELECT COALESCE(sum(discount), 0)::int FROM live
+      (SELECT COALESCE(sum(discount), 0)::float8 FROM live
         WHERE created_at >= date_trunc('month', now(), ${tz}))              AS discount_given,
 
       (SELECT json_agg(t ORDER BY t.day)
@@ -84,7 +84,7 @@ export async function getDashboardStats(
            SELECT d.day,
                   to_char(d.day AT TIME ZONE ${tz}, 'YYYY-MM-DD') AS date,
                   count(o.id)::int             AS orders,
-                  COALESCE(sum(o.total), 0)::int AS revenue
+                  COALESCE(sum(o.total), 0) AS revenue
            FROM generate_series(
                   date_trunc('day', now(), ${tz}) - interval '6 days',
                   date_trunc('day', now(), ${tz}),

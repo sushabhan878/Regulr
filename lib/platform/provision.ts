@@ -38,18 +38,10 @@ export type ProvisionInput = {
    * start empty, and the console offers it as a choice.
    */
   starter?: boolean;
-  /**
-   * A ready password hash for a NEW owner account (self-signup emails the
-   * password). Without it a new owner gets a set-password link instead. An
-   * existing account's password is never touched.
-   */
-  ownerPasswordHash?: string;
-  /**
-   * Runs inside the transaction once everything is written. Throw to undo it
-   * all: self-signup sends the welcome email here, so a restaurant whose
-   * owner never got their password is never left behind.
-   */
-  beforeCommit?: (created: { restaurant: Restaurant; ownerId: string; ownerIsNew: boolean }) => Promise<void>;
+  beforeCommit?: (
+    created: { restaurant: Restaurant; ownerId: string; ownerIsNew: boolean },
+    tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  ) => Promise<void>;
 };
 
 export type ProvisionResult =
@@ -128,7 +120,7 @@ export async function provisionRestaurant(input: ProvisionInput): Promise<Provis
           .values({
             email,
             name: input.ownerName.trim() || null,
-            passwordHash: input.ownerPasswordHash ?? NO_PASSWORD,
+            passwordHash: NO_PASSWORD,
           })
           .returning({ id: users.id });
         ownerId = created.id;
@@ -168,7 +160,7 @@ export async function provisionRestaurant(input: ProvisionInput): Promise<Provis
       }
 
       const created = { restaurant, ownerId, ownerIsNew: !existing };
-      await input.beforeCommit?.(created);
+      await input.beforeCommit?.(created, tx);
       return created;
     });
 

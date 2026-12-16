@@ -1,13 +1,12 @@
+import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { signups } from '@/db/schema';
+import { auditLog, signups } from '@/db/schema';
 import { fail, handler, ok, parseBody, tooMany } from '@/lib/api';
 import { findUserByEmail, membershipsFor, normalizeEmail } from '@/lib/data/accounts';
 import { platformAdminUrl, siteUrls } from '@/lib/data/urls';
-import { sendEmail } from '@/lib/email';
-import { hashPassword } from '@/lib/password';
-import { audit } from '@/lib/platform/audit';
+import { emailConfigured, sendEmail } from '@/lib/email';
 import { landingAllowedHere } from '@/lib/platform/landing';
-import { generateOwnerPassword } from '@/lib/platform/owner-password';
+import { issuePasswordLink, NO_PASSWORD, passwordLinkPath } from '@/lib/platform/password-links';
 import { provisionRestaurant } from '@/lib/platform/provision';
 import { existingAccountEmail, welcomeEmail } from '@/lib/platform/signup-emails';
 import { assignSlug } from '@/lib/platform/slug';
@@ -19,7 +18,6 @@ export const dynamic = 'force-dynamic';
 /** Signups a day, whoever sends them: each one sends an email. */
 const DAILY_SIGNUPS = 80;
 
-class EmailNotSent extends Error {}
 class AccountExists extends Error {}
 
 /** Thrown inside the setup transaction; may come back wrapped. */
@@ -32,16 +30,12 @@ function isA(err: unknown, kind: new () => Error): boolean {
 }
 
 /**
- * Self-signup: create the restaurant straight away and email the owner their
- * login details - their email and a generated password - with their own
- * dashboard address, admin-<slug>.<platform>.
- *
- * The welcome email is sent inside the setup transaction. If it cannot be
- * sent, nothing is kept and the form says so, so there is never a restaurant
- * whose owner has no way in.
+ * Create a restaurant and its signup record together. Deliver the setup link
+ * after commit, so retrying an email failure can reuse the pending signup.
  */
 export const POST = handler(async (req: Request) => {
   if (!(await landingAllowedHere())) return fail(404, 'not_found', 'Not found.');
+  if (!emailConfigured()) return emailFailed();
 
   const limit = await rateLimit(`signup:ip:${clientIp(req)}`, 5, 60 * 60);
   if (!limit.ok) return tooMany('Too many signups from here. Try again in an hour.', limit.retryAfterSeconds);
@@ -61,13 +55,13 @@ export const POST = handler(async (req: Request) => {
   }
 
   const email = normalizeEmail(data.email);
-  if (await findUserByEmail(email)) return existingAccount(data, email);
-
-  const password = generateOwnerPassword();
-  const passwordHash = await hashPassword(password);
+  const inbox = await rateLimit(`signup:email:${email}`, 3, 3600);
+  if (!inbox.ok) return tooMany('Too many requests for this email. Try again later.', inbox.retryAfterSeconds);
 
   // Two tries: the address picked can be taken by a signup racing this one.
   for (let attempt = 0; attempt < 2; attempt++) {
+    const existing = await findUserByEmail(email);
+    if (existing) return existingAccount(data, existing);
     const slug = await assignSlug(data.restaurantName, data.city);
     try {
       const result = await provisionRestaurant({
@@ -79,42 +73,24 @@ export const POST = handler(async (req: Request) => {
         city: data.city,
         // New restaurants start empty: the owner adds their own menu and tables.
         starter: false,
-        ownerPasswordHash: passwordHash,
-        beforeCommit: async ({ ownerIsNew }) => {
-          // An account appeared since the check above: never email a
-          // password that is not theirs.
+        beforeCommit: async ({ ownerIsNew, restaurant }, tx) => {
           if (!ownerIsNew) throw new AccountExists();
-          const sent = await sendEmail(
-            welcomeEmail({
-              to: email,
-              ownerName: data.ownerName,
-              restaurantName: data.restaurantName,
-              dashboardUrl: platformAdminUrl(slug),
-              password,
-            }),
-          );
-          if (!sent.ok) throw new EmailNotSent();
+          await recordSignup(data, email, slug, 'converted', restaurant.id, tx);
+          await tx.insert(auditLog).values({
+            action: 'restaurant.create',
+            restaurantId: restaurant.id,
+            detail: { slug, source: 'signup' },
+          });
         },
       });
       if (!result.ok) continue;
 
-      await recordSignup(data, email, slug, 'converted', result.restaurant.id);
-      await audit({
-        actor: null,
-        action: 'restaurant.create',
-        restaurantId: result.restaurant.id,
-        detail: { slug, source: 'signup' },
+      return sendSetupLink({
+        userId: result.ownerId, email, slug,
+        ownerName: data.ownerName, restaurantName: result.restaurant.name,
       });
-      return ok({ status: 'created' });
     } catch (err) {
-      if (isA(err, AccountExists)) return existingAccount(data, email);
-      if (isA(err, EmailNotSent)) {
-        return fail(
-          503,
-          'email_failed',
-          'We could not email your login details just now, so nothing was set up. Please try again in a few minutes.',
-        );
-      }
+      if (isA(err, AccountExists)) continue;
       throw err;
     }
   }
@@ -125,21 +101,46 @@ export const POST = handler(async (req: Request) => {
  * The email already has an account. Tell its owner where to sign in instead
  * of creating anything; the browser gets the same answer as a new signup.
  */
-async function existingAccount(data: SignupInput, email: string) {
-  const user = await findUserByEmail(email);
-  const dashboards = user
-    ? await Promise.all(
-        (await membershipsFor({ id: user.id, isPlatformAdmin: false })).map(async (m) => ({
-          name: m.name,
-          url: (await siteUrls({ restaurantId: m.restaurantId, slug: m.slug })).admin,
-        })),
-      )
-    : [];
-  const sent = await sendEmail(existingAccountEmail({ to: email, ownerName: user?.name || data.ownerName, dashboards }));
-  if (!sent.ok) console.error('[signup] could not send the existing-account email');
+async function existingAccount(data: SignupInput, user: NonNullable<Awaited<ReturnType<typeof findUserByEmail>>>) {
+  const email = user.email;
+  const memberships = await membershipsFor({ id: user.id, isPlatformAdmin: false });
+  if (user.isActive && !user.isPlatformAdmin && user.passwordHash === NO_PASSWORD) {
+    const pending = await db.query.signups.findFirst({
+      where: and(eq(signups.email, email), eq(signups.status, 'converted')),
+    });
+    const restaurant = memberships.find((m) => m.restaurantId === pending?.restaurantId && m.role === 'owner');
+    if (restaurant) {
+      return sendSetupLink({ userId: user.id, email, slug: restaurant.slug,
+        ownerName: user.name || data.ownerName, restaurantName: restaurant.name });
+    }
+  }
+
+  const dashboards = await Promise.all(memberships.map(async (m) => ({
+    name: m.name,
+    url: (await siteUrls({ restaurantId: m.restaurantId, slug: m.slug })).admin,
+  })));
+  const sent = await sendEmail(existingAccountEmail({ to: email, ownerName: user.name || data.ownerName, dashboards }));
+  if (!sent.ok) return emailFailed();
 
   await recordSignup(data, email, await assignSlug(data.restaurantName, data.city), 'new', null);
   return ok({ status: 'created' });
+}
+
+async function sendSetupLink(input: { userId: string; email: string; slug: string; ownerName: string; restaurantName: string }) {
+  const dashboardUrl = platformAdminUrl(input.slug);
+  const { token } = await issuePasswordLink({ userId: input.userId });
+  const sent = await sendEmail(welcomeEmail({
+    to: input.email,
+    ownerName: input.ownerName,
+    restaurantName: input.restaurantName,
+    dashboardUrl,
+    setupUrl: new URL(passwordLinkPath(token), dashboardUrl).toString(),
+  }));
+  return sent.ok ? ok({ status: 'created' }) : emailFailed();
+}
+
+function emailFailed() {
+  return fail(503, 'email_failed', 'We could not send the setup email. Submit this form again in a few minutes.');
 }
 
 /** Kept for the console's Signup requests list. */
@@ -149,8 +150,9 @@ async function recordSignup(
   slug: string,
   status: 'new' | 'converted',
   restaurantId: string | null,
+  executor: Pick<typeof db, 'insert'> = db,
 ) {
-  await db.insert(signups).values({
+  await executor.insert(signups).values({
     restaurantName: data.restaurantName,
     slug,
     ownerName: data.ownerName,

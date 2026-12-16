@@ -8,10 +8,9 @@ type Ctx = { params: Promise<{ resource: string }> };
 
 /** GET /api/admin/<resource> - list */
 export const GET = handler(async (req: Request, ctx: Ctx) => {
-  const auth = await adminContext();
-  if (!auth.ok) return auth.response;
-
   const { resource } = await ctx.params;
+  const auth = await adminContext({ write: resource === 'customers' });
+  if (!auth.ok) return auth.response;
   const def = RESOURCES[resource];
   if (!def) return notFound(`Unknown resource "${resource}".`);
 

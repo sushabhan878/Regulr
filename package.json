@@ -10,6 +10,7 @@
     "serve": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "test:integration": "node scripts/test-integration.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx db/migrate.ts",
     "db:push": "drizzle-kit push",
@@ -69,6 +70,9 @@
     "node": ">=20"
   },
   "overrides": {
+    "@node-minify/terser": {
+      "terser": "^5.51.3"
+    },
     "next": {
       "postcss": "$postcss"
     },

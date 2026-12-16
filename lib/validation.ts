@@ -25,7 +25,7 @@ export const dobSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the date picker')
   .refine((v) => {
     const d = new Date(v);
-    if (Number.isNaN(d.getTime())) return false;
+    if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) return false;
     const age = (Date.now() - d.getTime()) / (365.25 * 864e5);
     return age >= 5 && age <= 110;
   }, 'Check the date of birth');
@@ -166,10 +166,6 @@ export type SignupInput = z.infer<typeof signupSchema>;
 export const setPasswordSchema = z.object({
   token: z.string().min(20).max(200),
   password: z.string().min(1, 'Choose a password').max(200),
-});
-
-export const resetPasswordSchema = z.object({
-  password: z.string().min(1, 'Set a new password'),
 });
 
 export const inviteSchema = z.object({

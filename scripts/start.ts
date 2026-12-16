@@ -127,9 +127,7 @@ async function main() {
       `  Guest app   http://localhost:${port}\n` +
       `  Dashboard   http://localhost:${port}/admin   (${process.env.ADMIN_EMAIL})\n` +
       `  Health      http://localhost:${port}/api/health\n` +
-      (process.env.SMS_PROVIDER && process.env.SMS_PROVIDER !== 'console'
-        ? ''
-        : '\n  OTP codes print here in this terminal instead of being sent by SMS.\n') +
+      (process.env.RESEND_API_KEY ? '' : '\n  Test emails print here in this terminal.\n') +
       '\nStarting...\n',
   );
   await run([NEXT, 'dev'], 'The dev server');

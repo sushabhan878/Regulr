@@ -6,8 +6,7 @@
  *   console  development only: prints the message to the server log.
  *
  * In production with no key nothing is sent and the call reports failure.
- * The console provider is never used there: the welcome email carries a
- * password, and a password must not end up in the Worker's logs.
+ * Development can use the console provider to inspect test messages.
  */
 import { brand } from '@/lib/brand';
 import { platformDomain } from '@/lib/hostnames';
@@ -39,6 +38,7 @@ async function resend(key: string, email: Email): Promise<SendResult> {
   try {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
+      signal: AbortSignal.timeout(10_000),
       headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
       body: JSON.stringify({
         from: fromAddress(),
@@ -50,8 +50,8 @@ async function resend(key: string, email: Email): Promise<SendResult> {
     });
     if (res.ok) return { ok: true, provider: 'resend' };
     // Resend explains itself in the body (unverified domain, bad key, ...).
-    // Logged without the message itself, which may hold a password.
-    const detail = (await res.text()).slice(0, 300);
+    // Provider responses may include recipient data. Keep only the status.
+    const detail = `HTTP ${res.status}`;
     console.error(`[email:resend] ${res.status} ${detail}`);
     return { ok: false, provider: 'resend', detail };
   } catch (err) {
@@ -75,4 +75,5 @@ function consoleProvider(email: Email): SendResult {
 }
 
 /** True when emails only print to the log (development without a key). */
-export const emailIsConsoleOnly = () => !process.env.RESEND_API_KEY;
+export const emailIsConsoleOnly = () => process.env.NODE_ENV !== 'production' && !process.env.RESEND_API_KEY;
+export const emailConfigured = () => Boolean(process.env.RESEND_API_KEY) || emailIsConsoleOnly();

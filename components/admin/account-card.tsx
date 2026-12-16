@@ -497,8 +497,7 @@ function InviteModal({
 /* ---------------------------- reset for someone -------------------------- */
 
 /**
- * An owner setting a new password for a team member who has forgotten theirs.
- * Signs them out everywhere, which is what a reset should do.
+ * An owner sends a reset link to a team member.
  */
 function ResetModal({
   member,
@@ -510,7 +509,6 @@ function ResetModal({
   onDone: () => void;
 }) {
   const { toast } = useToast();
-  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -521,7 +519,7 @@ function ResetModal({
     try {
       const res = await api.post<{ message: string }>(
         `team/${member.membershipId}/password`,
-        { password },
+        {},
       );
       toast(res.message);
       onDone();
@@ -535,27 +533,8 @@ function ResetModal({
     <Modal open title={`Reset password for ${member.name || member.email}`} onClose={onClose}>
       <form onSubmit={submit} className="space-y-3.5">
         <p className="text-[14.5px] text-muted">
-          They will be signed out everywhere and will need this new password to
-          get back in.
+          Send a one-time link to {member.email}. They can choose a new password from their inbox.
         </p>
-        <div className="flex items-end gap-2">
-          <div className="min-w-0 flex-1">
-            <Input
-              label="New password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              hint="At least 8 characters, with a letter and a number."
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => setPassword(suggestPassword())}
-            className="btn-secondary mb-[26px] shrink-0 px-3 py-2 text-[14.5px]"
-          >
-            <Icon name="refresh" size={15} /> Suggest
-          </button>
-        </div>
 
         {error && (
           <p className="flex items-start gap-1.5 rounded-control bg-danger/10 p-3 text-[14.5px] text-danger">
@@ -566,7 +545,7 @@ function ResetModal({
 
         <div className="flex gap-2 pt-1">
           <Button type="submit" loading={busy}>
-            Set new password
+            Send reset link
           </Button>
           <Button variant="ghost" type="button" onClick={onClose}>
             Cancel

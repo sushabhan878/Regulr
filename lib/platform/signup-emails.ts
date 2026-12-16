@@ -40,7 +40,7 @@ export function welcomeEmail(input: {
   ownerName: string;
   restaurantName: string;
   dashboardUrl: string;
-  password: string;
+  setupUrl: string;
 }): Email {
   const name = firstName(input.ownerName);
   const subject = `Welcome to ${brand.name}: your dashboard for ${input.restaurantName} is ready`;
@@ -50,12 +50,10 @@ export function welcomeEmail(input: {
     '',
     `Thank you for signing up with ${brand.name}! Your dashboard for ${input.restaurantName} is ready.`,
     '',
-    'Your login details',
-    `  Dashboard: ${input.dashboardUrl}`,
-    `  Email:     ${input.to}`,
-    `  Password:  ${input.password}`,
+    `Choose your password: ${input.setupUrl}`,
+    'This link expires after 48 hours and can be used once.',
     '',
-    'For your security, change this password after you sign in: Profile > Account > Change password.',
+    `Sign in at ${input.dashboardUrl} with ${input.to}.`,
     '',
     'To get started, add your dishes under Menu, then add your tables and print their QR codes under Tables & QR.',
     '',
@@ -69,16 +67,10 @@ export function welcomeEmail(input: {
       p(
         `Thank you for signing up with ${esc(brand.name)}! Your dashboard for <b>${esc(input.restaurantName)}</b> is ready.`,
       ) +
-      `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;background:#f4f5f7;border-radius:8px;margin:18px 0">
-<tr><td style="padding:16px 18px;font-size:15px;line-height:1.8">
-<b>Your login details</b><br>
-Dashboard: <a href="${esc(input.dashboardUrl)}" style="color:#1d4ed8">${esc(input.dashboardUrl)}</a><br>
-Email: ${esc(input.to)}<br>
-Password: <span style="font-family:Consolas,Menlo,monospace;font-size:17px;font-weight:700;letter-spacing:1px">${esc(input.password)}</span>
-</td></tr></table>` +
-      button(input.dashboardUrl, 'Open your dashboard') +
+      button(input.setupUrl, 'Choose your password') +
+      p('This link expires after 48 hours and can be used once.') +
       p(
-        'For your security, change this password after you sign in: <b>Profile &rsaquo; Account &rsaquo; Change password</b>.',
+        `Sign in to <a href="${esc(input.dashboardUrl)}">your dashboard</a> with ${esc(input.to)}.`,
       ) +
       p(
         'To get started, add your dishes under <b>Menu</b>, then add your tables and print their QR codes under <b>Tables &amp; QR</b>.',
@@ -87,6 +79,17 @@ Password: <span style="font-family:Consolas,Menlo,monospace;font-size:17px;font-
   );
 
   return { to: input.to, subject, text, html };
+}
+
+export function passwordResetEmail(to: string, url: string): Email {
+  const subject = `Reset your ${brand.name} password`;
+  const notice = 'This link expires after 48 hours and can be used once. If you did not expect it, you can ignore this email.';
+  return {
+    to,
+    subject,
+    text: `${subject}\n\n${url}\n\n${notice}`,
+    html: layout(subject, button(url, 'Reset your password') + p(notice)),
+  };
 }
 
 /**

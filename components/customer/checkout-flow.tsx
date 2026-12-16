@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatMoney } from '@/lib/money';
 import { offMenu, useQuote } from '@/lib/hooks/use-quote';
 import { cn } from '@/lib/utils';
@@ -35,6 +35,7 @@ type Mode = 'known' | 'form' | 'otp';
 
 const RESEND_SECONDS = 30;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PENDING_ORDER = 'regulr.pending-order.v1';
 
 export function CheckoutFlow({
   currency,
@@ -55,7 +56,7 @@ export function CheckoutFlow({
   const { quote, loading } = useQuote(lines, offer);
   const blocked = offMenu(quote, lines);
 
-  const knownGuest = guest?.verified ? guest : null;
+  const [knownGuest, setKnownGuest] = useState(guest?.verified ? guest : null);
   const [mode, setMode] = useState<Mode>(knownGuest ? 'known' : 'form');
   const [name, setName] = useState(guest?.name ?? '');
   const [mobile, setMobile] = useState(guest?.mobile?.replace(/^91/, '') ?? '');
@@ -72,6 +73,9 @@ export function CheckoutFlow({
   const [resendIn, setResendIn] = useState(0);
   const [placed, setPlaced] = useState(false);
   const [showItems, setShowItems] = useState(false);
+  const orderInFlight = useRef(false);
+  const verificationInFlight = useRef(false);
+  const pendingOrder = useRef<{ fingerprint: string; key: string } | null>(null);
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -103,23 +107,41 @@ export function CheckoutFlow({
   /* ------------------------------ place order ----------------------------- */
 
   async function placeOrder(billEmail?: string) {
+    if (orderInFlight.current) return;
+    orderInFlight.current = true;
     setBusy(true);
     setErrors({});
     try {
+      const body = JSON.stringify({
+        items: lines.map((l) => ({
+          menuItemId: l.id,
+          quantity: l.quantity,
+          note: l.note || undefined,
+        })),
+        offerId: offer?.id ?? null,
+        offerCode: offer?.code ?? null,
+        note: orderNote || null,
+        email: billEmail ?? null,
+      });
+      const fingerprint = JSON.stringify([mobile.replace(/\D/g, ''), tableLabel, body]);
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(fingerprint));
+      const signature = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+      let saved = pendingOrder.current;
+      try {
+        saved ??= JSON.parse(sessionStorage.getItem(PENDING_ORDER) ?? 'null');
+      } catch {
+        // The in-memory key still covers retries when storage is unavailable.
+      }
+      const key = saved?.fingerprint === signature ? saved.key : crypto.randomUUID();
+      pendingOrder.current = { key, fingerprint: signature };
+      try {
+        sessionStorage.setItem(PENDING_ORDER, JSON.stringify(pendingOrder.current));
+      } catch { /* Storage can be disabled. */ }
+
       const res = await fetch('/api/orders', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          items: lines.map((l) => ({
-            menuItemId: l.id,
-            quantity: l.quantity,
-            note: l.note || undefined,
-          })),
-          offerId: offer?.id ?? null,
-          offerCode: offer?.code ?? null,
-          note: orderNote || null,
-          email: billEmail ?? null,
-        }),
+        headers: { 'content-type': 'application/json', 'idempotency-key': key },
+        body,
       });
       const data = await res.json();
       if (!res.ok) {
@@ -128,14 +150,15 @@ export function CheckoutFlow({
         return;
       }
       setPlaced(true);
+      pendingOrder.current = null;
+      try { sessionStorage.removeItem(PENDING_ORDER); } catch { /* Storage can be disabled. */ }
       clear();
-      toast(
-        data.billSentTo ? `Order placed. Bill sent to ${data.billSentTo}` : 'Order placed',
-      );
+      toast('Order placed');
       router.push(`/order/${data.id}`);
     } catch {
       setErrors({ form: 'Network problem. Please try again.' });
     } finally {
+      orderInFlight.current = false;
       setBusy(false);
     }
   }
@@ -172,9 +195,8 @@ export function CheckoutFlow({
         return;
       }
       if (data.status === 'already_verified') {
-        // This device verified this number before: no code needed.
-        setBusy(false);
-        await placeOrder(email.trim());
+        setMode('known');
+        await placeOrder(knownGuest?.email ? undefined : email.trim());
         return;
       }
       setDevCode(data.devCode ?? null);
@@ -194,10 +216,12 @@ export function CheckoutFlow({
   /* --------------------------- verify -> place ---------------------------- */
 
   async function verifyAndPlace(withCode = code) {
+    if (verificationInFlight.current || orderInFlight.current) return;
     if (withCode.length !== 6) {
       setErrors({ code: 'Enter the 6-digit code' });
       return;
     }
+    verificationInFlight.current = true;
     setBusy(true);
     setErrors({});
     try {
@@ -219,12 +243,15 @@ export function CheckoutFlow({
         setBusy(false);
         return;
       }
+      setKnownGuest({ ...data.customer, verified: true });
+      setMode('known');
+      await placeOrder();
     } catch {
       setErrors({ code: 'Network problem. Please try again.' });
       setBusy(false);
-      return;
+    } finally {
+      verificationInFlight.current = false;
     }
-    await placeOrder(email.trim());
   }
 
   function onPrimary() {
@@ -492,7 +519,7 @@ export function CheckoutFlow({
             />
             <span className="text-[12.5px] leading-relaxed text-muted">
               I agree that {restaurantName} may store these details to process this
-              order, email my bill and send me offers. See the{' '}
+              order and email my bill. See the{' '}
               <Link href="/privacy" className="font-semibold text-accent underline">
                 privacy notice
               </Link>

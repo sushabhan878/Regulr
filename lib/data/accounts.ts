@@ -177,11 +177,12 @@ export async function setPassword(
   userId: string,
   password: string,
 ): Promise<void> {
+  const passwordHash = await hashPassword(password);
   const now = new Date();
   await db
     .update(users)
     .set({
-      passwordHash: await hashPassword(password),
+      passwordHash,
       passwordChangedAt: now,
       updatedAt: now,
     })
