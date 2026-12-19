@@ -282,6 +282,17 @@ export function MenuManager({ currency }: { currency: string }) {
   };
 
   const [dragging, setDragging] = useState<number | null>(null);
+  const [draggingCat, setDraggingCat] = useState<number | null>(null);
+
+  async function persistCategoryOrder(next: Category[]) {
+    setCategories(next);
+    try {
+      await api.put('categories/reorder', { ids: next.map((c) => c.id) });
+    } catch (err) {
+      if (err instanceof ApiError) toast(err.message, 'error');
+      void loadCategories();
+    }
+  }
 
   /* -------------------------------- render ------------------------------ */
 
@@ -351,14 +362,44 @@ export function MenuManager({ currency }: { currency: string }) {
           </p>
         ) : (
           <ul className="space-y-0.5">
-            {categories.map((cat) => (
-              <li key={cat.id}>
+            {categories.map((cat, index) => (
+              <li
+                key={cat.id}
+                draggable={categories.length > 1}
+                onDragStart={() => setDraggingCat(index)}
+                onDragEnd={() => setDraggingCat(null)}
+                onDragOver={(e) => {
+                  if (draggingCat !== null) e.preventDefault();
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (draggingCat === null || draggingCat === index) return;
+                  const next = [...categories];
+                  const [moved] = next.splice(draggingCat, 1);
+                  next.splice(index, 0, moved);
+                  setDraggingCat(null);
+                  void persistCategoryOrder(next);
+                }}
+                className={cn(
+                  'transition-opacity',
+                  draggingCat === index && 'opacity-50',
+                )}
+              >
                 <div
                   className={cn(
                     'group flex items-center gap-1 rounded-control px-2 py-2',
                     selected === cat.id ? 'bg-accent-soft' : 'hover:bg-surface-2',
+                    categories.length > 1 && 'cursor-grab active:cursor-grabbing',
                   )}
                 >
+                  {categories.length > 1 && (
+                    <span
+                      aria-hidden="true"
+                      className="shrink-0 text-muted/60 group-hover:text-muted"
+                    >
+                      <Icon name="drag" size={14} />
+                    </span>
+                  )}
                   <button
                     onClick={() => setSelected(cat.id)}
                     className="flex min-w-0 flex-1 items-center gap-2 text-left"
@@ -416,6 +457,11 @@ export function MenuManager({ currency }: { currency: string }) {
               </li>
             ))}
           </ul>
+        )}
+        {categories.length > 1 && (
+          <p className="mt-2 px-1 text-[12px] text-muted">
+            Drag to reorder categories.
+          </p>
         )}
       </aside>
 

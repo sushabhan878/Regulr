@@ -48,18 +48,39 @@ export function BillingButtons({ lifetime, pending }: { lifetime: string | null;
     setBusy(false);
   }
   if(session) return <><PendingPaymentRefresh/><PaymentQr session={session}/></>;
-  return <>
-    {pending && <PendingPaymentRefresh/>}
-    <div className="mt-4 flex flex-wrap gap-3">
-      {['monthly', 'lifetime'].filter(plan => !pending || plan === pending).map(plan => {
-        const blocked = !pending && plan === 'lifetime' && lifetime;
-        return <button key={plan} type="button" disabled={busy || !!blocked}
-          onClick={() => checkout(plan)} className="rounded-xl border px-4 py-3 font-semibold text-accent disabled:opacity-60">
-          {pending && 'Resume · '}{plan === 'monthly' ? '₹1,499 monthly' : '₹19,999 lifetime'}
-          {blocked && ' · ' + blocked}
-        </button>;
-      })}
-    </div>
-    {error && <p role="alert" className="mt-2 text-sm">{error}</p>}
-  </>;
+  return (
+    <>
+      {pending && <PendingPaymentRefresh />}
+      <div className="mt-5 flex flex-wrap gap-3">
+        {['monthly', 'lifetime']
+          .filter((plan) => !pending || plan === pending)
+          .map((plan) => {
+            const blocked = !pending && plan === 'lifetime' && lifetime;
+            const isLifetime = plan === 'lifetime';
+            return (
+              <button
+                key={plan}
+                type="button"
+                disabled={busy || !!blocked}
+                onClick={() => checkout(plan)}
+                className={
+                  isLifetime
+                    ? 'inline-flex items-center justify-center rounded-control bg-accent px-5 py-2.5 text-[14.5px] font-bold text-accent-fg transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60'
+                    : 'inline-flex items-center justify-center rounded-control border border-border bg-surface-2 px-5 py-2.5 text-[14.5px] font-semibold text-fg transition hover:border-accent/60 hover:text-accent disabled:cursor-not-allowed disabled:opacity-60'
+                }
+              >
+                {pending && 'Resume · '}
+                {isLifetime ? '₹19,999 lifetime' : '₹1,499 monthly'}
+                {blocked && ' · ' + blocked}
+              </button>
+            );
+          })}
+      </div>
+      {error && (
+        <p role="alert" className="mt-3 text-[13.5px] text-danger">
+          {error}
+        </p>
+      )}
+    </>
+  );
 }

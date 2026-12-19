@@ -47,6 +47,11 @@ export function AppearancePreviewBridge() {
   useEffect(() => {
     if (window.parent === window) return;
 
+    // Hide the desktop browser scrollbar inside the dashboard's phone preview
+    // so the screen looks like a real phone while staying scrollable.
+    document.documentElement.classList.add('hide-scrollbar');
+    document.body.classList.add('hide-scrollbar');
+
     const onMessage = (e: MessageEvent) => {
       // Only the page that frames this one. Which pages may frame it at all
       // is settled by the frame-ancestors policy in next.config.ts.
@@ -70,7 +75,11 @@ export function AppearancePreviewBridge() {
     window.addEventListener('message', onMessage);
     // Carries nothing, so any parent may hear it; the reply is what is checked.
     window.parent.postMessage({ type: PREVIEW_READY }, '*');
-    return () => window.removeEventListener('message', onMessage);
+    return () => {
+      document.documentElement.classList.remove('hide-scrollbar');
+      document.body.classList.remove('hide-scrollbar');
+      window.removeEventListener('message', onMessage);
+    };
   }, []);
 
   return null;
