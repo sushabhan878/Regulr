@@ -19,7 +19,17 @@ function formatInrParts(amount: number) {
   return { whole: formattedWhole, paise };
 }
 
-export function PaymentQr({ session }: { session: Checkout }) {
+export function PaymentQr({
+  session,
+  onBack,
+  backLabel = 'Go back',
+  cancelling = false,
+}: {
+  session: Checkout;
+  onBack?: () => void | Promise<void>;
+  backLabel?: string;
+  cancelling?: boolean;
+}) {
   const [now, setNow] = useState(Date.now());
   const [copied, setCopied] = useState<'vpa' | 'id' | null>(null);
 
@@ -70,7 +80,19 @@ export function PaymentQr({ session }: { session: Checkout }) {
   }
 
   return (
-    <div className="card relative mt-4 overflow-hidden border border-border/80 p-0 shadow-2xl shadow-black/25">
+    <div className="mt-4">
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={cancelling}
+          className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-muted transition hover:text-fg disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <Icon name="arrow-left" size={16} />
+          {cancelling ? 'Cancelling...' : backLabel}
+        </button>
+      )}
+      <div className="card relative overflow-hidden border border-border/80 p-0 shadow-2xl shadow-black/25">
       {/* Subtle top status bar */}
       <div className="flex items-center justify-between gap-3 border-b border-border/60 bg-bg/40 px-5 py-3.5 sm:px-7">
         <div className="flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted">
@@ -174,6 +196,7 @@ export function PaymentQr({ session }: { session: Checkout }) {
           <Icon name={copied === 'id' ? 'check' : 'copy'} size={11} className="shrink-0" />
         </button>
       </div>
+    </div>
     </div>
   );
 }

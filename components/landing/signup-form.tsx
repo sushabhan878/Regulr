@@ -54,6 +54,8 @@ export function SignupForm({lifetime}:{lifetime:string|null}) {
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState('');
   const [done, setDone] = useState(false);
 
   const set =
@@ -89,12 +91,49 @@ export function SignupForm({lifetime}:{lifetime:string|null}) {
     }
   }
 
+  async function cancelCheckout() {
+    if (!session) return;
+    setCancelling(true);
+    setCancelError('');
+    try {
+      const res = await fetch('/api/signup/cancel', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token: session.token }),
+      });
+      if (res.ok) {
+        const result = (await res.json()) as { status?: string };
+        if (result.status && ['created', 'resend', 'VERIFIED', 'OBSERVED_SUCCESS', 'RECONCILED'].includes(result.status)) {
+          setStatus(result.status);
+          return;
+        }
+      } else if (res.status !== 404) {
+        setCancelError('Could not cancel checkout. Please try again.');
+        return;
+      }
+      try {
+        sessionStorage.removeItem('regulrCheckout');
+      } catch {}
+      attempt.token = undefined;
+      setSession(undefined);
+      setStatus('');
+    } catch {
+      setCancelError('Connection lost. Please try again to go back.');
+    } finally {
+      setCancelling(false);
+    }
+  }
+
   if(session){
     if(status==='created') return <div className="card p-6"><h2 className="text-xl font-bold">Payment received. Your restaurant is ready.</h2><p>Open the link in your email to set your password and access your dashboard.</p></div>;
     if(status==='resend') return <p>Payment received. If your setup email is missing, <button className="underline" onClick={()=>{setSession(undefined);setStatus('');attempt.token=undefined;}}>submit the same email again</button> to request a link. Do not pay again.</p>;
     if(['VERIFIED','OBSERVED_SUCCESS'].includes(status)) return <p>Payment received. Setting up your account...</p>;
     if(status==='EXPIRED') return <div className="card p-6">Checkout expired. If you paid, contact support with invoice {session.id}. Do not pay again.<button className="block underline" onClick={()=>{attempt.token=undefined;setSession(undefined);setStatus('');}}>Start over if unpaid</button></div>;
-    return <>{status==='offline' && <p>Reconnecting to check payment...</p>}<PaymentQr session={session}/></>;
+    return <>
+      {status==='offline' && <p>Reconnecting to check payment...</p>}
+      {cancelError && <p role="alert" className="mb-2 text-sm text-danger">{cancelError}</p>}
+      <PaymentQr session={session} onBack={cancelCheckout} cancelling={cancelling} />
+    </>;
   }
   if (done) {
     return (
