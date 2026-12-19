@@ -15,7 +15,9 @@ export default async function OffersAdminPage() {
         title="Offers"
         subtitle="Discounts, birthday treats, win-back coupons and wheel prizes"
       />
-      <OffersManager currency={restaurant.currency} menuItems={items} />
+      <div className="scrollbar-slim min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <OffersManager currency={restaurant.currency} menuItems={items} />
+      </div>
     </>
   );
 }

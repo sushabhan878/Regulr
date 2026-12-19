@@ -14,7 +14,9 @@ export default async function CustomersAdminPage() {
         title="Customers"
         subtitle="Every verified guest, with their mobile, email, visits and spend"
       />
-      <CustomersTable currency={restaurant.currency} />
+      <div className="scrollbar-slim min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <CustomersTable currency={restaurant.currency} />
+      </div>
     </>
   );
 }

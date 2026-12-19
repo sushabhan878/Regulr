@@ -32,7 +32,8 @@ export default async function ProfileAdminPage() {
         Your own login comes first: it belongs to the person signed in, the
         rest to the business.
       */}
-      <div className="grid max-w-[1600px] gap-6 p-4 sm:p-6 xl:grid-cols-2">
+      <div className="scrollbar-slim min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="grid max-w-[1600px] gap-6 p-4 sm:p-6 xl:grid-cols-2">
         {session.role === 'owner' && !session.platform && <BillingCard restaurant={restaurant.id} />}
         <AccountCard accountName={session.name ?? null} />
         <div className="min-w-0 xl:col-span-2">
@@ -51,6 +52,7 @@ export default async function ProfileAdminPage() {
           </div>
         )}
         <ProfileForm restaurant={restaurant} />
+        </div>
       </div>
     </>
   );

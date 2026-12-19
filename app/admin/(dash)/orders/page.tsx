@@ -12,7 +12,9 @@ export default async function OrdersPage() {
         title="Orders"
         subtitle="Refreshes on its own every 10 seconds"
       />
-      <OrdersBoard currency={restaurant.currency} />
+      <div className="scrollbar-slim min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <OrdersBoard currency={restaurant.currency} />
+      </div>
     </>
   );
 }

@@ -28,10 +28,12 @@ export function PageSkeleton({
   variant: SkeletonVariant;
 }) {
   return (
-    <div data-skeleton aria-busy="true">
+    <div data-skeleton aria-busy="true" className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <PageTitle title={title} subtitle={subtitle} />
       <span className="sr-only">Loading {title}</span>
-      <Body variant={variant} />
+      <div className="scrollbar-slim min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <Body variant={variant} />
+      </div>
     </div>
   );
 }

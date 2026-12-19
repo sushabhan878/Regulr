@@ -113,8 +113,9 @@ export function AppearanceForm({
   }
 
   return (
-    <div className="p-4 sm:p-6 xl:grid xl:grid-cols-[minmax(0,48rem)_minmax(300px,1fr)] xl:items-start xl:gap-8">
-      <div className="max-w-3xl space-y-6">
+    <div className="scrollbar-slim min-h-0 flex-1 overflow-y-auto overscroll-contain xl:overflow-hidden">
+      <div className="p-4 sm:p-6 xl:grid xl:h-full xl:grid-cols-[minmax(0,48rem)_minmax(300px,1fr)] xl:items-stretch xl:gap-8 xl:overflow-hidden xl:p-0">
+        <div className="max-w-3xl space-y-6 xl:scrollbar-slim xl:h-full xl:max-w-none xl:overflow-y-auto xl:p-6 xl:pr-2">
         {/* Themes */}
         <section className="card p-4">
           <h2 className="text-[14.5px] font-bold uppercase tracking-wide text-muted">
@@ -237,17 +238,18 @@ export function AppearanceForm({
       {/* The real guest app in a phone, as on the Games page: beside the form
           on wide screens and kept in view while it scrolls; under it on
           narrower ones. */}
-      <aside className="mx-auto mt-10 max-w-[440px] xl:sticky xl:top-[100px] xl:mx-0 xl:mt-0 xl:max-w-none">
+      <aside className="mx-auto mt-10 max-w-[440px] xl:mx-0 xl:mt-0 xl:flex xl:h-full xl:max-w-none xl:flex-col xl:justify-center xl:overflow-hidden xl:p-6 xl:pl-0">
         {dirty && (
-          <p className="mb-3 flex items-center gap-2 rounded-control bg-warning/10 px-3 py-2 text-[13px] font-medium text-warning">
+          <p className="mb-3 flex shrink-0 items-center gap-2 rounded-control bg-warning/10 px-3 py-2 text-[13px] font-medium text-warning">
             <Icon name="info" size={14} />
             Previewing unsaved changes. Save to show them to guests.
           </p>
         )}
-        <div className="h-[680px] xl:h-[calc(100dvh-124px)] xl:min-h-[560px]">
+        <div className="h-[680px] xl:min-h-0 xl:flex-1">
           <PhonePreview src={previewUrl} title="Guest app preview" reloadKey={previewKey} />
         </div>
       </aside>
+      </div>
     </div>
   );
 }

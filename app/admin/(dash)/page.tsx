@@ -32,7 +32,8 @@ export default async function OverviewPage() {
         }
       />
 
-      <div className="space-y-5 p-4 sm:p-6">
+      <div className="scrollbar-slim min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="space-y-5 p-4 sm:p-6">
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard
             label="Orders today"
@@ -165,6 +166,7 @@ export default async function OverviewPage() {
             </ul>
           </div>
         </section>
+        </div>
       </div>
     </>
   );

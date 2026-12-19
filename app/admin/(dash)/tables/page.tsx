@@ -17,7 +17,9 @@ export default async function TablesAdminPage() {
         title="Tables & QR"
         subtitle="One QR per table. Scanning it opens the menu with that table already selected."
       />
-      <TablesManager baseUrl={urls.menu} />
+      <div className="scrollbar-slim min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <TablesManager baseUrl={urls.menu} />
+      </div>
     </>
   );
 }
