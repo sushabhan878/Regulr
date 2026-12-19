@@ -11,7 +11,6 @@ import { EmptyState } from '@/components/ui/empty';
 import { Icon } from '@/components/ui/icon';
 import { Input, Select, Textarea, Toggle } from '@/components/ui/field';
 import { Modal } from '@/components/ui/modal';
-import { Spinner } from '@/components/ui/spinner';
 import { useToast } from '@/components/ui/toast';
 import type { OfferAudience, OfferType } from '@/db/schema';
 import { ImageField } from './image-field';
@@ -210,8 +209,30 @@ export function OffersManager({
 
   if (offers === null) {
     return (
-      <div className="flex justify-center py-16 text-muted">
-        <Spinner />
+      <div
+        aria-busy="true"
+        aria-label="Loading offers"
+        className="space-y-6 p-4 sm:p-6"
+      >
+        <div className="flex justify-end">
+          <div className="h-11 w-32 animate-pulse rounded-control bg-border/60" />
+        </div>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 3 }, (_, i) => (
+            <div key={i} className="card space-y-3 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="h-5 w-2/5 animate-pulse rounded-control bg-border/60" />
+                <div className="h-6 w-16 animate-pulse rounded-pill bg-border/50" />
+              </div>
+              <div className="h-4 w-4/5 animate-pulse rounded-control bg-border/45" />
+              <div className="h-4 w-1/2 animate-pulse rounded-control bg-border/40" />
+              <div className="flex gap-2 pt-2">
+                <div className="h-9 w-20 animate-pulse rounded-control bg-border/50" />
+                <div className="h-9 w-20 animate-pulse rounded-control bg-border/40" />
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -220,7 +241,7 @@ export function OffersManager({
   const prizes = offers.filter((o) => o.isPrize);
 
   return (
-    <div className="space-y-6 p-4 sm:p-6">
+    <div className="flex min-h-[calc(100dvh-60px)] flex-col space-y-6 p-4 sm:p-6 lg:min-h-[calc(100dvh-76px)]">
       <div className="flex justify-end">
         <Button
           onClick={() => {
@@ -233,11 +254,13 @@ export function OffersManager({
       </div>
 
       {live.length === 0 && prizes.length === 0 ? (
-        <EmptyState
-          icon="tag"
-          title="No offers yet"
-          body="Create a first-visit discount, a birthday treat or a win-back coupon."
-        />
+        <div className="flex flex-1 items-center justify-center py-12">
+          <EmptyState
+            icon="tag"
+            title="No offers yet"
+            body="Create a first-visit discount, a birthday treat or a win-back coupon."
+          />
+        </div>
       ) : (
         <>
           <Group

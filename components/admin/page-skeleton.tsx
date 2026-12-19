@@ -37,7 +37,7 @@ export function PageSkeleton({
 }
 
 function Bone({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-control bg-surface-2', className)} />;
+  return <div className={cn('animate-pulse rounded-control bg-border/60', className)} />;
 }
 
 function CardBones({ rows = 3, className }: { rows?: number; className?: string }) {
@@ -82,10 +82,43 @@ function Body({ variant }: { variant: SkeletonVariant }) {
     case 'board':
       return (
         <div className="p-4 sm:p-6">
-          <Bone className="mb-4 h-10 w-full max-w-md" />
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <div className="flex gap-1.5">
+              {['w-16', 'w-14', 'w-20', 'w-16', 'w-16', 'w-20', 'w-12'].map((w, i) => (
+                <Bone key={i} className={cn('h-9 rounded-pill', w)} />
+              ))}
+            </div>
+            <div className="ml-auto flex items-center gap-2">
+              <Bone className="h-9 w-24" />
+              <Bone className="h-9 w-16" />
+              <Bone className="h-9 w-9" />
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 3 }, (_, i) => (
-              <CardBones key={i} rows={4} />
+              <div key={i} className="card flex flex-col gap-4 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-2">
+                    <Bone className="h-5 w-20" />
+                    <Bone className="h-3.5 w-32 bg-border/40" />
+                  </div>
+                  <Bone className="h-6 w-20 rounded-pill bg-border/50" />
+                </div>
+                <div className="space-y-2.5 border-y border-border/60 py-3">
+                  <div className="flex justify-between gap-4">
+                    <Bone className="h-4 w-3/5 bg-border/45" />
+                    <Bone className="h-4 w-12 bg-border/40" />
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <Bone className="h-4 w-2/5 bg-border/45" />
+                    <Bone className="h-4 w-10 bg-border/40" />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between">
+                  <Bone className="h-5 w-16" />
+                  <Bone className="h-9 w-28 bg-border/50" />
+                </div>
+              </div>
             ))}
           </div>
         </div>

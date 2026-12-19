@@ -241,7 +241,7 @@ function PendingDot() {
 
 function Brand({ name }: { name: string }) {
   return (
-    <div className="flex items-center gap-2.5 border-b border-border px-4 py-4">
+    <div className="flex h-[76px] shrink-0 items-center gap-2.5 border-b border-border px-4">
       <BrandMark size={36} />
       <span className="min-w-0">
         <span className="block font-heading text-[17px] font-bold leading-tight tracking-tight">

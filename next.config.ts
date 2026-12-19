@@ -1,4 +1,27 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { NextConfig } from 'next';
+
+/**
+ * `wrangler.jsonc` sets `PLATFORM_DOMAIN` at runtime on Cloudflare, not in
+ * `.env` during `next build`. Read it here during production builds so the
+ * CSP headers (`frame-src` / `frame-ancestors`) allow sibling subdomains
+ * (e.g. `admin-<slug>.regulr.studio` framing `menu-<slug>.regulr.studio`).
+ */
+function resolvePlatformDomain(): string | undefined {
+  const fromEnv = process.env.PLATFORM_DOMAIN?.trim().replace(/^\.+/, '');
+  if (fromEnv) return fromEnv;
+  if (process.env.NODE_ENV !== 'production') return undefined;
+  try {
+    const raw = readFileSync(join(__dirname, 'wrangler.jsonc'), 'utf8');
+    const match = raw.match(/"PLATFORM_DOMAIN"\s*:\s*"([^"]+)"/);
+    return match?.[1]?.trim().replace(/^\.+/, '') || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const platformDomain = resolvePlatformDomain();
 
 /**
  * Content-Security-Policy.
@@ -36,8 +59,8 @@ const csp = [
   // phone. On a platform deployment that is a sibling subdomain
   // (admin-x.example.com framing menu-x.example.com), so the platform's own
   // subdomains are allowed here too - the other half of frame-ancestors below.
-  process.env.PLATFORM_DOMAIN
-    ? `frame-src 'self' https://www.google.com https://maps.google.com https://*.${process.env.PLATFORM_DOMAIN.replace(/^\.+/, '')}`
+  platformDomain
+    ? `frame-src 'self' https://www.google.com https://maps.google.com https://*.${platformDomain}`
     : "frame-src 'self' https://www.google.com https://maps.google.com",
   "object-src 'none'",
   "base-uri 'self'",
@@ -46,8 +69,8 @@ const csp = [
   // restaurant both are on one origin; on a platform deployment they are
   // sibling subdomains (admin-x.example.com framing menu-x.example.com), so
   // the platform's own subdomains may frame each other - and nothing else.
-  process.env.PLATFORM_DOMAIN
-    ? `frame-ancestors 'self' https://*.${process.env.PLATFORM_DOMAIN.replace(/^\.+/, '')}`
+  platformDomain
+    ? `frame-ancestors 'self' https://*.${platformDomain}`
     : "frame-ancestors 'self'",
   'upgrade-insecure-requests',
 ].join('; ');
@@ -55,7 +78,9 @@ const csp = [
 const securityHeaders = [
   { key: 'Content-Security-Policy', value: csp },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
-  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  // Only emit X-Frame-Options in single-origin mode; on a platform deployment
+  // CSP frame-ancestors governs sibling-subdomain framing.
+  ...(platformDomain ? [] : [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }]),
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
   // The dashboard and the guest app share nothing cross-window, so isolate

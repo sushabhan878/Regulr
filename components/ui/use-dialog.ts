@@ -40,6 +40,8 @@ const focusableIn = (panel: HTMLElement): HTMLElement[] =>
 
 export function useDialog(open: boolean, onClose: () => void) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
@@ -50,7 +52,7 @@ export function useDialog(open: boolean, onClose: () => void) {
 
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== 'Tab' || !panel) return;
@@ -81,7 +83,9 @@ export function useDialog(open: boolean, onClose: () => void) {
     document.addEventListener('keydown', onKey);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    panel?.focus();
+    if (panel && !panel.contains(document.activeElement)) {
+      panel.focus();
+    }
 
     return () => {
       document.removeEventListener('keydown', onKey);
@@ -90,7 +94,7 @@ export function useDialog(open: boolean, onClose: () => void) {
       // what happens when the dialog's own Delete button closed it.
       opener?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   return panelRef;
 }

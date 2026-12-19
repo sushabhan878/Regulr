@@ -10,7 +10,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty';
 import { Icon } from '@/components/ui/icon';
-import { Spinner } from '@/components/ui/spinner';
 import { useToast } from '@/components/ui/toast';
 
 type Customer = {
@@ -26,33 +25,21 @@ type Customer = {
   createdAt: string;
 };
 
-/**
- * Read when the filter runs, not when the module loads.
- *
- * As a module constant this was the month the tab was first opened. A
- * dashboard left open on the counter past midnight on the 31st went on
- * offering "birthdays this month" for the month that had just ended, which is
- * a wrong answer rather than a stale one.
- */
-const birthdayMonth = () => String(new Date().getMonth() + 1);
-
 export function CustomersTable({ currency }: { currency: string }) {
   const { toast } = useToast();
   const [rows, setRows] = useState<Customer[] | null>(null);
   const [query, setQuery] = useState('');
-  const [birthdaysOnly, setBirthdaysOnly] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const params = {
         q: query.trim() || undefined,
-        birthdayMonth: birthdaysOnly ? birthdayMonth() : undefined,
       };
       setRows(await api.list<Customer>('customers', params, setRows));
     } catch (err) {
       if (err instanceof ApiError) toast(err.message, 'error');
     }
-  }, [query, birthdaysOnly, toast]);
+  }, [query, toast]);
 
   useEffect(() => {
     // Wait for a pause in typing before searching, but not for the first,
@@ -81,10 +68,10 @@ export function CustomersTable({ currency }: { currency: string }) {
   const totalSpend = rows?.reduce((s, c) => s + c.totalSpent, 0) ?? 0;
 
   return (
-    <div className="p-4 sm:p-6">
+    <div className="flex min-h-[calc(100dvh-60px)] flex-col p-4 sm:p-6 lg:min-h-[calc(100dvh-76px)]">
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="relative min-w-[200px] flex-1">
-          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">
+          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted">
             <Icon name="search" size={16} />
           </span>
           <input
@@ -92,17 +79,9 @@ export function CustomersTable({ currency }: { currency: string }) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by name, mobile or email"
             aria-label="Search customers"
-            className="field py-2.5 pl-10"
+            className="field py-2.5 !pl-10"
           />
         </div>
-
-        <button
-          onClick={() => setBirthdaysOnly((v) => !v)}
-          className={cn('chip tap', birthdaysOnly && 'chip-active')}
-        >
-          <Icon name="cake" size={14} className="mr-1 inline" />
-          Birthdays this month
-        </button>
 
         <a
           href="/api/admin/customers/export"
@@ -114,19 +93,39 @@ export function CustomersTable({ currency }: { currency: string }) {
       </div>
 
       {rows === null ? (
-        <div className="flex justify-center py-16 text-muted">
-          <Spinner />
+        <div
+          aria-busy="true"
+          aria-label="Loading customers"
+          className="card divide-y divide-border/60 overflow-hidden p-0"
+        >
+          <div className="flex items-center justify-between gap-4 bg-bg/30 px-4 py-3">
+            {['w-28', 'w-32', 'w-20', 'w-14', 'w-16', 'w-20'].map((w, i) => (
+              <div key={i} className={`h-3 animate-pulse rounded-control bg-border/50 ${w}`} />
+            ))}
+          </div>
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="flex items-center justify-between gap-4 px-4 py-3.5">
+              <div className="h-4 w-32 animate-pulse rounded-control bg-border/60" />
+              <div className="h-4 w-36 animate-pulse rounded-control bg-border/45" />
+              <div className="h-4 w-20 animate-pulse rounded-control bg-border/40" />
+              <div className="h-4 w-10 animate-pulse rounded-control bg-border/45" />
+              <div className="h-4 w-16 animate-pulse rounded-control bg-border/50" />
+              <div className="h-4 w-20 animate-pulse rounded-control bg-border/40" />
+            </div>
+          ))}
         </div>
       ) : rows.length === 0 ? (
-        <EmptyState
-          icon="users"
-          title={query || birthdaysOnly ? 'No match' : 'No customers yet'}
-          body={
-            query || birthdaysOnly
-              ? 'Try a different search.'
-              : 'Every verified guest who orders shows up here automatically.'
-          }
-        />
+        <div className="flex flex-1 items-center justify-center py-12">
+          <EmptyState
+            icon="users"
+            title={query ? 'No match' : 'No customers yet'}
+            body={
+              query
+                ? 'Try a different search.'
+                : 'Every verified guest who orders shows up here automatically.'
+            }
+          />
+        </div>
       ) : (
         <>
           <p className="mb-2 text-[14px] text-muted">

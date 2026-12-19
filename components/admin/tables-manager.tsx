@@ -10,7 +10,6 @@ import { EmptyState } from '@/components/ui/empty';
 import { Icon } from '@/components/ui/icon';
 import { Input, Toggle } from '@/components/ui/field';
 import { Modal } from '@/components/ui/modal';
-import { Spinner } from '@/components/ui/spinner';
 import { useToast } from '@/components/ui/toast';
 import { QrCode, downloadQr } from './qr-code';
 
@@ -127,14 +126,39 @@ export function TablesManager({ baseUrl }: { baseUrl: string }) {
 
   if (tables === null) {
     return (
-      <div className="flex justify-center py-16 text-muted">
-        <Spinner />
+      <div
+        aria-busy="true"
+        aria-label="Loading tables"
+        className="space-y-4 p-4 sm:p-6"
+      >
+        <div className="flex flex-wrap gap-2">
+          <div className="h-11 w-32 animate-pulse rounded-control bg-border/60" />
+          <div className="h-11 w-36 animate-pulse rounded-control bg-border/45" />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="card space-y-3 p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="space-y-2">
+                  <div className="h-5 w-20 animate-pulse rounded-control bg-border/60" />
+                  <div className="h-3.5 w-24 animate-pulse rounded-control bg-border/40" />
+                </div>
+                <div className="h-6 w-14 animate-pulse rounded-pill bg-border/50" />
+              </div>
+              <div className="mx-auto h-32 w-32 animate-pulse rounded-control bg-border/40" />
+              <div className="flex gap-2">
+                <div className="h-9 flex-1 animate-pulse rounded-control bg-border/50" />
+                <div className="h-9 flex-1 animate-pulse rounded-control bg-border/40" />
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="p-4 sm:p-6">
+    <div className="flex min-h-[calc(100dvh-60px)] flex-col p-4 sm:p-6 lg:min-h-[calc(100dvh-76px)]">
       <div className="mb-4 flex flex-wrap gap-2">
         <Button
           onClick={() => {
@@ -163,11 +187,13 @@ export function TablesManager({ baseUrl }: { baseUrl: string }) {
       </div>
 
       {tables.length === 0 ? (
-        <EmptyState
-          icon="qr"
-          title="No tables yet"
-          body="Add your tables, then print one QR code for each. Scanning it opens the menu with that table already selected."
-        />
+        <div className="flex flex-1 items-center justify-center py-12">
+          <EmptyState
+            icon="qr"
+            title="No tables yet"
+            body="Add your tables, then print one QR code for each. Scanning it opens the menu with that table already selected."
+          />
+        </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {tables.map((table) => (

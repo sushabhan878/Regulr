@@ -9,7 +9,6 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty';
 import { Icon } from '@/components/ui/icon';
 import { Modal } from '@/components/ui/modal';
-import { Spinner } from '@/components/ui/spinner';
 import { useToast } from '@/components/ui/toast';
 import type { OrderStatus } from '@/db/schema';
 
@@ -293,7 +292,7 @@ export function OrdersBoard({ currency }: { currency: string }) {
   }
 
   return (
-    <div className="p-4 sm:p-6">
+    <div className="flex min-h-[calc(100dvh-60px)] flex-col p-4 sm:p-6 lg:min-h-[calc(100dvh-76px)]">
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="hide-scrollbar flex gap-1.5 overflow-x-auto">
           {FILTERS.map((f) => (
@@ -353,19 +352,49 @@ export function OrdersBoard({ currency }: { currency: string }) {
       </div>
 
       {rows === null ? (
-        <div className="flex justify-center py-16 text-muted">
-          <Spinner />
+        <div
+          aria-busy="true"
+          aria-label="Loading orders"
+          className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+        >
+          {Array.from({ length: 3 }, (_, i) => (
+            <div key={i} className="card flex flex-col gap-4 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-2">
+                  <div className="h-5 w-20 animate-pulse rounded-control bg-border/60" />
+                  <div className="h-3.5 w-32 animate-pulse rounded-control bg-border/40" />
+                </div>
+                <div className="h-6 w-20 animate-pulse rounded-pill bg-border/50" />
+              </div>
+              <div className="space-y-2.5 border-y border-border/60 py-3">
+                <div className="flex justify-between gap-4">
+                  <div className="h-4 w-3/5 animate-pulse rounded-control bg-border/45" />
+                  <div className="h-4 w-12 animate-pulse rounded-control bg-border/40" />
+                </div>
+                <div className="flex justify-between gap-4">
+                  <div className="h-4 w-2/5 animate-pulse rounded-control bg-border/45" />
+                  <div className="h-4 w-10 animate-pulse rounded-control bg-border/40" />
+                </div>
+              </div>
+              <div className="flex items-center justify-between">
+                <div className="h-5 w-16 animate-pulse rounded-control bg-border/60" />
+                <div className="h-9 w-28 animate-pulse rounded-control bg-border/50" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : rows.length === 0 ? (
-        <EmptyState
-          icon="list"
-          title="No orders here"
-          body={
-            filter === 'open'
-              ? 'Nothing is cooking right now. New orders appear within 10 seconds.'
-              : 'Nothing matches this filter yet.'
-          }
-        />
+        <div className="flex flex-1 items-center justify-center py-12">
+          <EmptyState
+            icon="list"
+            title="No orders here"
+            body={
+              filter === 'open'
+                ? 'Nothing is cooking right now. New orders appear within 10 seconds.'
+                : 'Nothing matches this filter yet.'
+            }
+          />
+        </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {rows.map((row) => {

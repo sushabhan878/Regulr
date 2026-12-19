@@ -11,7 +11,6 @@ import { EmptyState } from '@/components/ui/empty';
 import { Icon } from '@/components/ui/icon';
 import { Input, Select, Textarea, Toggle } from '@/components/ui/field';
 import { Modal } from '@/components/ui/modal';
-import { Spinner } from '@/components/ui/spinner';
 import { useToast } from '@/components/ui/toast';
 import { ImageField } from './image-field';
 
@@ -288,8 +287,36 @@ export function MenuManager({ currency }: { currency: string }) {
 
   if (categories === null) {
     return (
-      <div className="flex justify-center py-16 text-muted">
-        <Spinner />
+      <div
+        aria-busy="true"
+        aria-label="Loading menu"
+        className="grid gap-5 p-4 sm:p-6 lg:grid-cols-[260px_1fr]"
+      >
+        <div className="card h-fit space-y-2.5 p-3">
+          <div className="mb-3 flex items-center justify-between px-1">
+            <div className="h-3.5 w-20 animate-pulse rounded-control bg-border/60" />
+            <div className="h-3.5 w-12 animate-pulse rounded-control bg-border/45" />
+          </div>
+          {Array.from({ length: 5 }, (_, i) => (
+            <div key={i} className="h-10 w-full animate-pulse rounded-control bg-border/45" />
+          ))}
+        </div>
+        <div className="space-y-3">
+          <div className="mb-3 flex items-center justify-between">
+            <div className="h-6 w-32 animate-pulse rounded-control bg-border/60" />
+            <div className="h-9 w-24 animate-pulse rounded-control bg-border/50" />
+          </div>
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="card flex items-center gap-3 p-3">
+              <div className="h-14 w-14 shrink-0 animate-pulse rounded-control bg-border/50" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="h-4 w-2/5 animate-pulse rounded-control bg-border/60" />
+                <div className="h-3.5 w-3/5 animate-pulse rounded-control bg-border/40" />
+              </div>
+              <div className="h-5 w-14 animate-pulse rounded-control bg-border/50" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -417,21 +444,34 @@ export function MenuManager({ currency }: { currency: string }) {
         </div>
 
         {!selected ? (
-          <EmptyState
-            icon="utensils"
-            title="Pick a category"
-            body="Choose a category on the left, or add one."
-          />
+          <div className="flex min-h-[260px] items-center justify-center py-12">
+            <EmptyState
+              icon="utensils"
+              title="Pick a category"
+              body="Choose a category on the left, or add one."
+            />
+          </div>
         ) : loadingItems ? (
-          <div className="flex justify-center py-16 text-muted">
-            <Spinner />
+          <div aria-busy="true" aria-label="Loading items" className="space-y-2">
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="card flex items-center gap-3 p-3">
+                <div className="h-14 w-14 shrink-0 animate-pulse rounded-control bg-border/50" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="h-4 w-2/5 animate-pulse rounded-control bg-border/60" />
+                  <div className="h-3.5 w-3/5 animate-pulse rounded-control bg-border/40" />
+                </div>
+                <div className="h-5 w-14 animate-pulse rounded-control bg-border/50" />
+              </div>
+            ))}
           </div>
         ) : items.length === 0 ? (
-          <EmptyState
-            icon="utensils"
-            title="No items yet"
-            body="Add the first dish in this category."
-          />
+          <div className="flex min-h-[260px] items-center justify-center py-12">
+            <EmptyState
+              icon="utensils"
+              title="No items yet"
+              body="Add the first dish in this category."
+            />
+          </div>
         ) : (
           <ul className="space-y-2">
             {items.map((item, index) => (
