@@ -1,3 +1,4 @@
+import { BillingCard } from '@/components/admin/billing-card';
 import { AccountCard } from '@/components/admin/account-card';
 import { DomainsCard } from '@/components/admin/domains-card';
 import { PageTitle } from '@/components/admin/page-title';
@@ -32,6 +33,7 @@ export default async function ProfileAdminPage() {
         rest to the business.
       */}
       <div className="grid max-w-[1600px] gap-6 p-4 sm:p-6 xl:grid-cols-2">
+        {session.role === 'owner' && !session.platform && <BillingCard restaurant={restaurant.id} />}
         <AccountCard accountName={session.name ?? null} />
         <div className="min-w-0 xl:col-span-2">
           <DomainsCard />

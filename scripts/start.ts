@@ -64,8 +64,8 @@ async function main() {
         '  Then run this again. `npm run doctor` explains anything else that is missing.',
     );
   }
-  for (const key of ['ADMIN_EMAIL', 'ADMIN_PASSWORD', 'SESSION_SECRET'] as const) {
-    if (!process.env[key]) stop(`${key} is not set in .env. Run \`npm run doctor\` for the details.`);
+  if (!process.env.SESSION_SECRET) {
+    stop('SESSION_SECRET is not set in .env. Run `npm run doctor` for the details.');
   }
 
   // ---- 2. database -----------------------------------------------------
@@ -125,7 +125,7 @@ async function main() {
   console.log(
     '\n' +
       `  Guest app   http://localhost:${port}\n` +
-      `  Dashboard   http://localhost:${port}/admin   (${process.env.ADMIN_EMAIL})\n` +
+      `  Dashboard   http://localhost:${port}/admin${process.env.ADMIN_EMAIL ? `   (${process.env.ADMIN_EMAIL})` : ''}\n` +
       `  Health      http://localhost:${port}/api/health\n` +
       (process.env.RESEND_API_KEY ? '' : '\n  Test emails print here in this terminal.\n') +
       '\nStarting...\n',

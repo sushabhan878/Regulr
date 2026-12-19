@@ -14,7 +14,7 @@
  * `wrangler secret put` / "vars" in wrangler.jsonc - and locally, from .env,
  * which `wrangler dev` reads on its own without bundling it.
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, unlinkSync, lstatSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 
@@ -23,6 +23,16 @@ const FILE = path.join(process.cwd(), '.open-next', 'cloudflare', 'next-env.mjs'
 async function main() {
   if (!existsSync(FILE)) {
     throw new Error(`${FILE} not found - run "opennextjs-cloudflare build" first.`);
+  }
+
+  // OpenNext also copies Next's standalone environment files alongside the
+  // server handler. Worker secrets supply these values at runtime.
+  const server = path.resolve('.open-next/server-functions/default');
+  for (const name of ['.env', '.env.production', '.env.local', '.env.production.local']) {
+    const copy = path.join(server, name);
+    if (!existsSync(copy)) continue;
+    if (!lstatSync(copy).isFile()) throw new Error('Unexpected environment file type');
+    unlinkSync(copy);
   }
 
   // Import a copy under a unique URL so a cached module is never read.

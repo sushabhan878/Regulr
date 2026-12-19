@@ -13,17 +13,24 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0] || 'there';
 /** A simple, single-column layout that holds up in Gmail and Outlook. */
 function layout(title: string, body: string): string {
   return `<!doctype html>
-<html><body style="margin:0;padding:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;padding:24px 12px">
-<tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;padding:32px">
-<tr><td>
-<p style="margin:0 0 20px;font-size:15px;font-weight:700;color:#1d4ed8">${esc(brand.name)}</p>
-<h1 style="margin:0 0 16px;font-size:22px;line-height:1.3">${esc(title)}</h1>
+<html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f7f2ec;font-family:Arial,Helvetica,sans-serif;color:#382920">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f7f2ec">
+<tr><td align="center" style="padding:24px 10px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:560px;border-radius:20px;table-layout:fixed">
+<tr><td bgcolor="#27150e" style="padding:28px 6%;background-image:linear-gradient(115deg,#160f0b 15%,#48200d 70%,#b5410b);border-radius:20px 20px 0 0">
+<table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td><img src="https://regulr.studio/regulr-email.png" width="38" height="38" alt="" style="display:block;border:0"></td>
+<td style="padding-left:10px;color:#fff5e9;font-size:24px;font-weight:700;letter-spacing:-1px">${esc(brand.name)}</td>
+</tr></table>
+<h1 style="margin:24px 0 0;font-size:26px;line-height:1.22;letter-spacing:-0.6px;color:#fff8ee;overflow-wrap:anywhere">${esc(title)}</h1>
+</td></tr>
+<tr><td height="5" bgcolor="#ff6224" style="background-image:linear-gradient(90deg,#ffb830,#ff5a1a);font-size:0;line-height:0">&nbsp;</td></tr>
+<tr><td style="padding:26px 6% 14px;overflow-wrap:anywhere">
 ${body}
 </td></tr>
 </table>
-<p style="margin:16px 0 0;font-size:12px;color:#6b7280">This email was sent from a no-reply address.</p>
+<p style="margin:16px 0 0;font-size:12px;color:#736355">This email was sent from a no-reply address.</p>
 </td></tr>
 </table>
 </body></html>`;
@@ -32,7 +39,7 @@ ${body}
 const p = (html: string) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6">${html}</p>`;
 
 function button(href: string, label: string): string {
-  return `<p style="margin:22px 0"><a href="${esc(href)}" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:8px">${esc(label)}</a></p>`;
+  return `<p style="margin:22px 0"><a href="${esc(href)}" style="display:inline-block;background-color:#ff712c;background-image:linear-gradient(110deg,#ffae32,#ff6224);color:#1a0b02;text-decoration:none;font-weight:700;font-size:15px;padding:15px 22px;border-radius:12px">${esc(label)}</a></p>`;
 }
 
 export function welcomeEmail(input: {
@@ -65,12 +72,12 @@ export function welcomeEmail(input: {
     `Your dashboard for ${input.restaurantName} is ready`,
     p(`Hi ${esc(name)},`) +
       p(
-        `Thank you for signing up with ${esc(brand.name)}! Your dashboard for <b>${esc(input.restaurantName)}</b> is ready.`,
+        `Welcome to ${esc(brand.name)}! Choose a password to open your restaurant dashboard.`,
       ) +
       button(input.setupUrl, 'Choose your password') +
-      p('This link expires after 48 hours and can be used once.') +
+      '<p style="margin:-8px 0 20px;color:#796454;font-size:13px;line-height:1.5">This link works once and expires in 48 hours.</p>' +
       p(
-        `Sign in to <a href="${esc(input.dashboardUrl)}">your dashboard</a> with ${esc(input.to)}.`,
+        `Sign in to <a href="${esc(input.dashboardUrl)}" style="color:#ae3908;font-weight:600">your dashboard</a> with <a style="color:#ae3908;word-break:break-all" href="mailto:${esc(input.to)}">${esc(input.to)}</a>.`,
       ) +
       p(
         'To get started, add your dishes under <b>Menu</b>, then add your tables and print their QR codes under <b>Tables &amp; QR</b>.',
@@ -130,7 +137,7 @@ export function existingAccountEmail(input: {
       (list.length
         ? p('Sign in with your existing password:') +
           list
-            .map((d) => p(`<b>${esc(d.name)}</b><br><a href="${esc(d.url)}" style="color:#1d4ed8">${esc(d.url)}</a>`))
+            .map((d) => p(`<b>${esc(d.name)}</b><br><a href="${esc(d.url)}" style="color:#ae3908">${esc(d.url)}</a>`))
             .join('')
         : '') +
       p('If this was not you, you can ignore this email.') +

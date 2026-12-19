@@ -78,6 +78,34 @@
       "when": 1797404471716,
       "tag": "0010_retain_anonymized_sales",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797638400000,
+      "tag": "0011_regulr_billing",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797724800000,
+      "tag": "0012_kotak",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797811200000,
+      "tag": "0013_onboarding",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797897600000,
+      "tag": "0014_live_test",
+      "breakpoints": true
     }
   ]
 }

@@ -42,3 +42,6 @@ desktop.ini
 
 # Stray files
 drizzle/meta/_journal.json.bak
+
+# Separate local gateway checkout (contains its own repository and data)
+/YouPI-PG/

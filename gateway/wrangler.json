@@ -1,0 +1,10 @@
+{
+  "name": "regulr-youpi-staging",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "services": [{"binding":"RECEIVER","service":"regulr-receiver-staging"}],
+  "triggers": {"crons":["17 * * * *"]}
+}

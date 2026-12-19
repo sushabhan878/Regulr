@@ -1,3 +1,5 @@
+import {availability} from '@/lib/billing/invoices';
+export const dynamic='force-dynamic';
 import type { Metadata } from 'next';
 import { SignupForm } from '@/components/landing/signup-form';
 import { Icon } from '@/components/ui/icon';
@@ -5,7 +7,7 @@ import { brand } from '@/lib/brand';
 
 export const metadata: Metadata = { title: { absolute: `Get started · ${brand.name}` } };
 
-export default function SignupPage() {
+export default async function SignupPage() {
   return (
     <main className="relative px-5 pb-24 pt-32 sm:px-8 sm:pt-40">
       <div className="lp-hero-bg" aria-hidden="true">
@@ -19,7 +21,7 @@ export default function SignupPage() {
             Get your restaurant <span className="lp-serif lp-grad">online.</span>
           </h1>
           <p className="mt-6 max-w-md text-[17px] leading-relaxed text-muted">
-            Tell us a little about your place. We’ll set up your dashboard and email you a link to choose your password.
+            Choose your plan and scan the QR code. Once we detect your payment, we will email you a link to open your dashboard.
           </p>
           <ul className="mt-9 space-y-4 text-[16px]">
             {['No app for guests to install', 'Your menu, your prices, changed any time', 'Your customer list, yours to export'].map(
@@ -35,7 +37,7 @@ export default function SignupPage() {
           </ul>
         </div>
         <div className="lp-fade" style={{ '--d': '150ms' } as React.CSSProperties}>
-          <SignupForm />
+          <SignupForm lifetime={await availability()} />
         </div>
       </div>
     </main>

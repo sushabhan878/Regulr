@@ -8,6 +8,7 @@ import { BrandMark } from './brand-mark';
 const LINKS = [
   { href: '/', label: 'Restaurants' },
   { href: '/signups', label: 'Signup requests' },
+  { href: '/payments', label: 'Payments' },
   { href: '/activity', label: 'Activity' },
 ];
 
@@ -22,7 +23,7 @@ export function ConsoleNav({ email }: { email: string }) {
             Regulr <span className="font-medium text-muted">console</span>
           </span>
         </Link>
-        <nav className="order-last flex w-full gap-1 sm:order-none sm:w-auto">
+        <nav className="order-last flex w-full flex-wrap gap-1 sm:order-none sm:w-auto">
           {LINKS.map((l) => (
             <Link
               key={l.href}

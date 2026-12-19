@@ -1,3 +1,4 @@
+import { availability } from '@/lib/billing/invoices';
 import Link from 'next/link';
 import QRCode from 'qrcode';
 import { HeroStage } from '@/components/landing/hero-stage';
@@ -27,11 +28,7 @@ const PERKS = [
   { title: 'Free monthly maintenance', body: 'Updates and upkeep every month, at no extra cost.' },
 ];
 
-/** What the same plans will cost once the early-bird offer has closed. */
-const STANDARD = [
-  { name: 'Monthly', price: '2,499', suffix: '+ GST / month' },
-  { name: 'Yearly', price: '14,999', suffix: '/ year' },
-];
+
 
 const FAQ = [
   {
@@ -65,6 +62,7 @@ const BOARD: { title: string; tickets: { table: number; note: string; hot?: bool
 const stock = (id: string, w: number) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=70`;
 
 export default async function LandingPage() {
+  const lifetime = await availability();
   const signup = await landingHref('/signup');
   const demo = demoMenuUrl();
   // The code on the table tent is a real one whenever there is a demo menu to
@@ -365,10 +363,10 @@ export default async function LandingPage() {
               <span className="lp-price">
                 <span className="lp-rupee">₹</span>1,499
               </span>
-              <span className="text-[15px] font-medium text-muted">+ GST / month</span>
+              <span className="text-[15px] font-medium text-muted">/ month</span>
             </p>
             <p className="mt-2 text-[14px] text-muted">
-              Early-bird rate. <s className="opacity-70">₹2,499</s> after the offer.
+              Flat monthly price. Renew when you choose.
             </p>
             <Perks />
             <Link href={signup} className="lp-btn lp-btn-ghost mt-9 w-full">
@@ -383,7 +381,7 @@ export default async function LandingPage() {
                 <p className="flex items-center gap-2.5 text-[12.5px] font-bold uppercase tracking-[0.18em] text-accent">
                   <span className="lp-live" /> Lifetime
                 </p>
-                <span className="lp-badge">Early bird · first 50 restaurants</span>
+                <span className="lp-badge">{lifetime ?? 'First 50 lifetime payments'}</span>
               </div>
               <p className="mt-2 font-heading text-[26px] font-bold leading-tight tracking-tight">Pay once. Yours for good.</p>
               <p className="mt-7 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -392,38 +390,16 @@ export default async function LandingPage() {
                 </span>
                 <span className="text-[15px] font-medium text-muted">one time</span>
               </p>
-              <p className="mt-2 text-[14px] text-muted">No monthly bill, ever. Only for the first 50 restaurants.</p>
+              <p className="mt-2 text-[14px] text-muted">No monthly bill, ever. Limited to first 50 Restaurants.</p>
               <Perks />
-              <Link href={signup} className="lp-btn lp-btn-primary mt-9 w-full">
+              {lifetime ? <span className="lp-btn lp-btn-ghost mt-9 w-full">{lifetime}</span> : <Link href={signup+"?plan=lifetime"} className="lp-btn lp-btn-primary mt-9 w-full">
                 Claim lifetime access <Icon name="arrow-right" size={17} className="lp-arrow" />
-              </Link>
+              </Link>}
             </article>
           </div>
         </div>
 
-        {/* What it costs later, one click away. */}
-        <details data-r className="lp-later mx-auto mt-10 max-w-5xl">
-          <summary>
-            See our standard pricing, after the early-bird offer
-            <Icon name="chevron-down" size={17} className="lp-later-chev" />
-          </summary>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
-            {STANDARD.map((plan) => (
-              <div key={plan.name} className="rounded-[22px] border border-white/[0.08] bg-white/[0.025] p-6 sm:p-7">
-                <p className="text-[12.5px] font-bold uppercase tracking-[0.18em] text-muted">{plan.name}</p>
-                <p className="mt-3 flex flex-wrap items-baseline gap-x-2.5">
-                  <span className="lp-display text-[clamp(2rem,4vw,2.8rem)]">
-                    <span className="lp-rupee">₹</span>{plan.price}
-                  </span>
-                  <span className="text-[14.5px] font-medium text-muted">{plan.suffix}</span>
-                </p>
-              </div>
-            ))}
-          </div>
-          <p className="mt-4 text-center text-[14px] text-muted">
-            These prices start once the early-bird offer has closed. Everything above is included in both.
-          </p>
-        </details>
+
       </section>
 
       {/* -------------------------------- faq ------------------------------- */}
@@ -451,7 +427,7 @@ export default async function LandingPage() {
       <section className="px-3 pb-20 sm:px-6 sm:pb-28">
         <div data-r className="lp-cta mx-auto max-w-7xl px-6 py-16 text-center sm:px-12 sm:py-24">
           <h2 className="lp-display mx-auto max-w-[16ch] text-[clamp(2.4rem,6.4vw,5.6rem)]">
-            Your next regular is already at <span className="lp-serif">table four.</span>
+            Your next regular customer is already at <span className="lp-serif">table four.</span>
           </h2>
           <p className="mx-auto mt-6 max-w-xl text-[17px] font-medium leading-relaxed opacity-80 sm:text-[19px]">
             {brand.contactWhatsApp
