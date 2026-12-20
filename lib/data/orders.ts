@@ -1,5 +1,5 @@
 /** Order placement and reads. The write path runs in one transaction. */
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, ne, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
   counters,
@@ -15,7 +15,10 @@ import {
   type OrderStatus,
 } from '@/db/schema';
 import { quoteOrder, type QuoteLine } from '@/lib/offers';
+import { taxOn } from '@/lib/money';
 import { localDayKey } from '@/lib/time';
+
+const ACTIVE_BILL_WINDOW_MS = 3 * 60 * 60 * 1000; // 3 hours
 
 /* ------------------------------ order number ----------------------------- */
 
@@ -76,6 +79,8 @@ export class OrderStatusConflict extends Error {}
 export type CreateOrderResult = {
   order: Order;
   replayed: boolean;
+  /** True when the items were added to an existing active bill (same 3h session). */
+  updated: boolean;
   billEmail: string | null;
 };
 
@@ -114,7 +119,136 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
       .for('update');
     if (input.checkout) {
       const existing = await findCheckoutOrder(input.restaurantId, input.customerId, input.checkout.key, tx);
-      if (existing) return { order: existing, replayed: true, billEmail: null };
+      if (existing) return { order: existing, replayed: true, updated: false, billEmail: null };
+    }
+
+    // If this guest already has a non-cancelled bill from the last 3 hours,
+    // append the new items to that same bill instead of creating a separate one.
+    const since = new Date(Date.now() - ACTIVE_BILL_WINDOW_MS);
+    const activeBill = await tx.query.orders.findFirst({
+      where: and(
+        eq(orders.restaurantId, input.restaurantId),
+        eq(orders.customerId, input.customerId),
+        ne(orders.status, 'cancelled'),
+        gte(orders.createdAt, since),
+      ),
+      orderBy: desc(orders.createdAt),
+    });
+
+    if (activeBill) {
+      const appliedOffer = !activeBill.offerId && input.offer ? input.offer : null;
+      if (appliedOffer) await claimOffer(tx, appliedOffer.id, input.customerId);
+
+      // Only add the free item if we are actually applying its offer right now.
+      const linesToAdd = appliedOffer ? quote.lines : quote.lines.filter((l) => !l.free);
+
+      await tx.insert(orderItems).values(
+        linesToAdd.map((l) => ({
+          restaurantId: input.restaurantId,
+          orderId: activeBill.id,
+          menuItemId: l.item.id,
+          nameSnapshot: l.free ? `${l.item.name} (free)` : l.item.name,
+          priceSnapshot: l.item.price,
+          quantity: l.quantity,
+          note: l.note ?? null,
+        })),
+      );
+
+      // Recompute the combined bill from every item on this order.
+      const allItems = await tx
+        .select({
+          nameSnapshot: orderItems.nameSnapshot,
+          priceSnapshot: orderItems.priceSnapshot,
+          quantity: orderItems.quantity,
+        })
+        .from(orderItems)
+        .where(eq(orderItems.orderId, activeBill.id));
+
+      const combinedSubtotal = allItems.reduce(
+        (sum, item) => sum + item.priceSnapshot * item.quantity,
+        0,
+      );
+
+      const effectiveOfferId = activeBill.offerId ?? appliedOffer?.id ?? null;
+      const effectiveOffer = effectiveOfferId
+        ? await tx.query.offers.findFirst({ where: eq(offers.id, effectiveOfferId) })
+        : null;
+
+      let combinedDiscount = activeBill.discount;
+      if (effectiveOffer) {
+        if (effectiveOffer.type === 'percent') {
+          combinedDiscount = Math.round((combinedSubtotal * effectiveOffer.value) / 100);
+        } else if (effectiveOffer.type === 'flat') {
+          combinedDiscount = effectiveOffer.value;
+        } else {
+          combinedDiscount = Math.max(activeBill.discount, quote.discount);
+        }
+        combinedDiscount = Math.min(combinedDiscount, combinedSubtotal);
+      }
+
+      const taxable = Math.max(0, combinedSubtotal - combinedDiscount);
+      const combinedTax = taxOn(taxable, input.taxPercent);
+      const combinedTotal = taxable + combinedTax;
+
+      if (combinedSubtotal > 2_147_483_647 || combinedTotal > 2_147_483_647) {
+        throw new OrderAmountTooLarge();
+      }
+
+      const mergedNote = [activeBill.note, input.note].filter(Boolean).join(' · ') || null;
+      const nextStatus: OrderStatus =
+        activeBill.status === 'ready' || activeBill.status === 'served'
+          ? 'new'
+          : activeBill.status;
+
+      const [updatedOrder] = await tx
+        .update(orders)
+        .set({
+          checkoutKey: input.checkout?.key ?? activeBill.checkoutKey,
+          checkoutFingerprint: input.checkout?.fingerprint ?? activeBill.checkoutFingerprint,
+          tableId: input.tableId ?? activeBill.tableId,
+          status: nextStatus,
+          subtotal: combinedSubtotal,
+          discount: combinedDiscount,
+          tax: combinedTax,
+          total: combinedTotal,
+          offerId: effectiveOfferId,
+          note: mergedNote,
+          updatedAt: new Date(),
+        })
+        .where(eq(orders.id, activeBill.id))
+        .returning();
+
+      const spentDelta = Math.max(0, combinedTotal - activeBill.total);
+      const [customer] = await tx
+        .update(customers)
+        .set({
+          totalSpent: sql`${customers.totalSpent} + ${spentDelta}`,
+          lastVisitAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(and(eq(customers.id, input.customerId), eq(customers.restaurantId, input.restaurantId)))
+        .returning({ email: customers.email });
+
+      if (appliedOffer) {
+        await tx
+          .update(offers)
+          .set({ usedCount: sql`${offers.usedCount} + 1`, updatedAt: new Date() })
+          .where(eq(offers.id, appliedOffer.id));
+
+        await tx.insert(offerRedemptions).values({
+          restaurantId: input.restaurantId,
+          offerId: appliedOffer.id,
+          customerId: input.customerId,
+          orderId: activeBill.id,
+        });
+      }
+
+      return {
+        order: updatedOrder,
+        replayed: false,
+        updated: true,
+        billEmail: customer.email ?? input.billEmail,
+      };
     }
 
     // Before anything is written: take the offer row, and re-check the limits
@@ -179,7 +313,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
       });
     }
 
-    return { order, replayed: false, billEmail: customer.email ?? input.billEmail };
+    return { order, replayed: false, updated: false, billEmail: customer.email ?? input.billEmail };
   });
 }
 

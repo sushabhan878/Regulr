@@ -171,17 +171,17 @@ export const POST = handler(async (req: Request) => {
 
   /* ------------------------------- bill --------------------------------- */
 
-  const { order, billEmail: billTo } = result;
+  const { order, billEmail: billTo, updated } = result;
   if (result.replayed && checkout) return replayOrder(order, checkout.fingerprint);
 
   // After the response: the guest should not wait on the mail provider, and
   // a failed send must not look like a failed order.
   if (billTo) {
     const to = billTo;
-    after(() => sendBill(r, order.id, to, guest.name));
+    after(() => sendBill(r, order.id, to, guest.name, updated));
   }
 
-  return orderResponse(order, table?.number ?? null, billTo, 201);
+  return orderResponse(order, table?.number ?? null, billTo, updated ? 200 : 201, updated);
 });
 
 async function replayOrder(order: Order, fingerprint: string) {
@@ -195,7 +195,13 @@ async function replayOrder(order: Order, fingerprint: string) {
   return orderResponse(order, table?.number ?? null, null, 200);
 }
 
-function orderResponse(order: Order, tableNumber: number | null, billEmail: string | null, status: number) {
+function orderResponse(
+  order: Order,
+  tableNumber: number | null,
+  billEmail: string | null,
+  status: number,
+  updated = false,
+) {
   return ok({
     id: order.id,
     orderNumber: order.orderNumber,
@@ -205,12 +211,19 @@ function orderResponse(order: Order, tableNumber: number | null, billEmail: stri
     tax: order.tax,
     total: order.total,
     tableNumber,
+    updated,
     /** Masked: where the bill is queued to be emailed, if anywhere. */
     billSentTo: billEmail ? maskEmail(billEmail) : null,
   }, { status });
 }
 
-async function sendBill(r: Restaurant, orderId: string, to: string, guestName: string) {
+async function sendBill(
+  r: Restaurant,
+  orderId: string,
+  to: string,
+  guestName: string,
+  updated = false,
+) {
   try {
     const detail = await getOrderDetail(r.id, orderId);
     if (!detail) return;
@@ -227,6 +240,7 @@ async function sendBill(r: Restaurant, orderId: string, to: string, guestName: s
           taxPercent: r.taxPercent,
         },
         order: {
+          id: detail.id,
           orderNumber: detail.orderNumber,
           createdAt: detail.createdAt,
           subtotal: detail.subtotal,
@@ -244,6 +258,7 @@ async function sendBill(r: Restaurant, orderId: string, to: string, guestName: s
             note: i.note,
           })),
         },
+        updated,
         orderUrl: urls ? `${urls.menu.replace(/\/$/, '')}/order/${orderId}` : null,
       }),
     );

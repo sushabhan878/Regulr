@@ -16,6 +16,8 @@ export type Email = {
   subject: string;
   text: string;
   html: string;
+  /** Optional SMTP headers (e.g. Message-ID, In-Reply-To, References for threading). */
+  headers?: Record<string, string>;
 };
 
 export type SendResult = { ok: boolean; provider: string; detail?: string };
@@ -46,6 +48,7 @@ async function resend(key: string, email: Email): Promise<SendResult> {
         subject: email.subject,
         text: email.text,
         html: email.html,
+        ...(email.headers ? { headers: email.headers } : {}),
       }),
     });
     if (res.ok) return { ok: true, provider: 'resend' };

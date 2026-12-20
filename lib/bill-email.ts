@@ -1,5 +1,6 @@
 /** The bill a guest gets by email as soon as their order is placed. */
 import type { Email } from '@/lib/email';
+import { platformDomain } from '@/lib/hostnames';
 import { formatMoney } from '@/lib/money';
 import { appTimeZone } from '@/lib/time';
 
@@ -17,6 +18,7 @@ export type BillInput = {
     taxPercent: number;
   };
   order: {
+    id?: string;
     orderNumber: string;
     createdAt: Date;
     subtotal: number;
@@ -28,6 +30,8 @@ export type BillInput = {
     tableLabel: string | null;
     items: { name: string; price: number; quantity: number; note: string | null }[];
   };
+  /** When true, threads the updated combined bill into the original bill email. */
+  updated?: boolean;
   /** Absolute link to the live order page, when the host is known. */
   orderUrl: string | null;
 };
@@ -47,14 +51,26 @@ export function billEmail(input: BillInput): Email {
   const taxLabel = r.taxPercent > 0 ? `Taxes (${r.taxPercent}%)` : 'Taxes';
   const discountLabel = o.offerTitle ? `Offer: ${o.offerTitle}` : 'Discount';
 
-  const subject = `Your bill from ${r.name} · #${o.orderNumber}`;
+  const subjectBase = `Your bill from ${r.name} · #${o.orderNumber}`;
+  const subject = input.updated ? `Re: ${subjectBase}` : subjectBase;
+  const messageId = o.id
+    ? `<bill-${o.id}@${platformDomain() ?? 'regulr.local'}>`
+    : null;
+  const headers: Record<string, string> | undefined = messageId
+    ? input.updated
+      ? { 'In-Reply-To': messageId, References: messageId }
+      : { 'Message-ID': messageId }
+    : undefined;
+  const intro = input.updated
+    ? `We added your new items to your existing bill at ${r.name}. Here is your updated total.`
+    : `Thanks for ordering at ${r.name}. Here is your bill.`;
 
   /* --------------------------------- text --------------------------------- */
 
   const text = [
     `Hi ${first},`,
     '',
-    `Thanks for ordering at ${r.name}. Here is your bill.`,
+    intro,
     '',
     `Order #${o.orderNumber} · ${when}${o.tableLabel ? ` · ${o.tableLabel}` : ''}`,
     '',
@@ -100,9 +116,9 @@ ${i.note ? `<div style="padding-left:26px;font-size:12px;color:#6b7280;margin-to
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px;overflow:hidden">
 <tr><td style="padding:28px 28px 20px;border-bottom:1px dashed #e5e7eb">
-<p style="margin:0;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#6b7280">Bill</p>
+<p style="margin:0;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#6b7280">${input.updated ? 'Updated bill' : 'Bill'}</p>
 <h1 style="margin:4px 0 0;font-size:22px;line-height:1.3">${esc(r.name)}</h1>
-<p style="margin:10px 0 0;font-size:14px;line-height:1.6;color:#374151">Hi ${esc(first)}, thanks for your order. Here is your bill.</p>
+<p style="margin:10px 0 0;font-size:14px;line-height:1.6;color:#374151">Hi ${esc(first)}, ${esc(intro)}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;background:#f9fafb;border-radius:10px">
 <tr><td style="padding:12px 14px;font-size:13px;color:#6b7280">Order<br><b style="color:#111827;font-size:14px">#${esc(o.orderNumber)}</b></td>
 <td style="padding:12px 14px;font-size:13px;color:#6b7280">Date<br><b style="color:#111827;font-size:14px">${esc(when)}</b></td>
@@ -129,5 +145,5 @@ ${footer ? `<tr><td style="padding:16px 28px;background:#f9fafb;font-size:12px;l
 </td></tr></table>
 </body></html>`;
 
-  return { to: input.to, subject, text, html };
+  return { to: input.to, subject, text, html, ...(headers ? { headers } : {}) };
 }
