@@ -10,18 +10,33 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty';
 import { Icon } from '@/components/ui/icon';
 import { VegMark } from '@/components/ui/badge';
+import { useToast } from '@/components/ui/toast';
+import { cn } from '@/lib/utils';
 import { BillSummary } from './bill-summary';
 import { useCart } from './cart-provider';
 import { QtyStepper } from './qty-stepper';
 
+type CartOffer = {
+  id: string;
+  title: string;
+  code: string | null;
+  minOrder: number;
+  isPrize: boolean;
+};
+
 export function CartView({
   currency,
   tableLabel,
+  offers = [],
+  spinEnabled = false,
 }: {
   currency: string;
   tableLabel: string | null;
+  offers?: CartOffer[];
+  spinEnabled?: boolean;
 }) {
   const router = useRouter();
+  const { toast } = useToast();
   const {
     lines,
     ready,
@@ -246,6 +261,87 @@ export function CartView({
               See all offers <Icon name="arrow-right" size={14} />
             </Link>
           </>
+        )}
+
+        {offers.length > 0 && (
+          <div className="mt-4 space-y-2 border-t border-border/70 pt-3">
+            {offers.map((o) => {
+              const applied = offer?.id === o.id;
+              const meetsMin = subtotal >= o.minOrder;
+              return (
+                <div
+                  key={o.id}
+                  className={cn(
+                    'flex items-center gap-2.5 rounded-control border px-3 py-2.5 transition',
+                    applied ? 'border-accent bg-accent-soft/50' : 'border-border/80 bg-surface-2/40',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-[15px]',
+                      applied
+                        ? 'bg-accent text-accent-fg'
+                        : o.isPrize
+                          ? 'bg-accent-soft text-accent'
+                          : 'bg-surface text-accent',
+                    )}
+                    aria-hidden="true"
+                  >
+                    {o.isPrize ? '🎁' : <Icon name="tag" size={14} />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13.5px] font-semibold text-fg">
+                      {o.title}
+                    </p>
+                    <p className="truncate text-[11.5px] text-muted">
+                      {o.code ? o.code : o.isPrize ? 'Won on Spin' : 'Offer'}
+                      {o.minOrder > 0 ? ` · Min. ${formatMoney(o.minOrder, currency)}` : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!applied && !meetsMin}
+                    onClick={() => {
+                      if (applied) {
+                        setOffer(null);
+                        toast('Offer removed');
+                      } else {
+                        setOffer({ id: o.id, code: o.code, title: o.title });
+                        toast(`Applied: ${o.title}`);
+                      }
+                    }}
+                    className={cn(
+                      'shrink-0 rounded-pill px-2.5 py-1 text-[12px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50',
+                      applied
+                        ? 'border border-accent/40 bg-surface text-accent'
+                        : 'bg-accent text-accent-fg',
+                    )}
+                  >
+                    {applied ? 'Remove' : meetsMin ? 'Apply' : 'Locked'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {spinEnabled && (
+          <Link
+            href="/games"
+            className="mt-3 flex items-center gap-3 rounded-control border border-accent/35 bg-accent-soft/60 px-3 py-2.5 transition active:scale-[0.99]"
+          >
+            <span
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-accent text-[16px] text-accent-fg"
+              aria-hidden="true"
+            >
+              🎯
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[13.5px] font-bold text-fg">Spin to Win a discount</p>
+              <p className="text-[11.5px] text-muted">Try your luck — your cart stays saved</p>
+            </div>
+            <Icon name="chevron-right" size={16} className="shrink-0 text-accent" />
+          </Link>
         )}
       </section>
 

@@ -32,6 +32,8 @@ export type BillInput = {
   };
   /** When true, threads the updated combined bill into the original bill email. */
   updated?: boolean;
+  /** The items added in this latest round (shown separately when updated=true). */
+  addedItems?: { name: string; price: number; quantity: number; note: string | null }[];
   /** Absolute link to the live order page, when the host is known. */
   orderUrl: string | null;
 };
@@ -67,6 +69,8 @@ export function billEmail(input: BillInput): Email {
 
   /* --------------------------------- text --------------------------------- */
 
+  const added = input.updated && input.addedItems?.length ? input.addedItems : [];
+
   const text = [
     `Hi ${first},`,
     '',
@@ -74,6 +78,17 @@ export function billEmail(input: BillInput): Email {
     '',
     `Order #${o.orderNumber} · ${when}${o.tableLabel ? ` · ${o.tableLabel}` : ''}`,
     '',
+    ...(added.length > 0
+      ? [
+          'ADDED JUST NOW',
+          ...added.flatMap((i) => [
+            `+ ${i.quantity} x ${i.name}  ${money(i.price * i.quantity)}`,
+            ...(i.note ? [`    Note: ${i.note}`] : []),
+          ]),
+          '',
+          'FULL UPDATED BILL',
+        ]
+      : []),
     ...o.items.flatMap((i) => [
       `${i.quantity} x ${i.name}  ${money(i.price * i.quantity)}`,
       ...(i.note ? [`    Note: ${i.note}`] : []),
@@ -109,6 +124,25 @@ ${i.note ? `<div style="padding-left:26px;font-size:12px;color:#6b7280;margin-to
     )
     .join('');
 
+  const addedHtml =
+    added.length > 0
+      ? `<tr><td style="padding:14px 28px 6px">
+<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:12px 14px">
+<p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#c2410c">Added just now</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+${added
+  .map(
+    (i) => `<tr>
+<td valign="top" style="padding:4px 0;font-size:14px;color:#111827"><span style="display:inline-block;min-width:26px;color:#c2410c;font-weight:700">+${i.quantity}×</span>${esc(i.name)}${i.note ? `<div style="padding-left:26px;font-size:12px;color:#6b7280;margin-top:1px">Note: ${esc(i.note)}</div>` : ''}</td>
+<td valign="top" align="right" style="padding:4px 0;font-size:14px;color:#111827;white-space:nowrap">${esc(money(i.price * i.quantity))}</td>
+</tr>`,
+  )
+  .join('')}
+</table>
+</div>
+</td></tr>`
+      : '';
+
   const footer = [r.address, r.phone].filter(Boolean).map((s) => esc(s as string)).join(' · ');
 
   const html = `<!doctype html>
@@ -125,7 +159,9 @@ ${i.note ? `<div style="padding-left:26px;font-size:12px;color:#6b7280;margin-to
 ${o.tableLabel ? `<td style="padding:12px 14px;font-size:13px;color:#6b7280">Table<br><b style="color:#111827;font-size:14px">${esc(o.tableLabel)}</b></td>` : ''}
 </tr></table>
 </td></tr>
+${addedHtml}
 <tr><td style="padding:8px 28px 4px">
+${added.length > 0 ? `<p style="margin:10px 0 4px;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#6b7280">Full updated bill · #${esc(o.orderNumber)}</p>` : ''}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${itemsHtml}</table>
 </td></tr>
 <tr><td style="padding:12px 28px 24px">

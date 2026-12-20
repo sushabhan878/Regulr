@@ -38,34 +38,22 @@ const RESEND_SECONDS = 30;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PENDING_ORDER = 'regulr.pending-order.v1';
 
-type CheckoutOffer = {
-  id: string;
-  title: string;
-  code: string | null;
-  minOrder: number;
-  isPrize: boolean;
-};
-
 export function CheckoutFlow({
   currency,
   restaurantName,
   tableLabel,
   guest,
   emailConsoleOnly,
-  offers = [],
-  spinEnabled = false,
 }: {
   currency: string;
   restaurantName: string;
   tableLabel: string | null;
   guest: GuestInfo;
   emailConsoleOnly: boolean;
-  offers?: CheckoutOffer[];
-  spinEnabled?: boolean;
 }) {
   const router = useRouter();
   const { toast } = useToast();
-  const { lines, subtotal, count, offer, setOffer, orderNote, clear, ready } = useCart();
+  const { lines, subtotal, count, offer, orderNote, clear, ready } = useCart();
   const { quote, loading } = useQuote(lines, offer);
   const blocked = offMenu(quote, lines);
 
@@ -373,109 +361,6 @@ export function CheckoutFlow({
           </div>
         )}
       </section>
-
-      {/* Offers & Spin to Win right at checkout (order stays saved in cart) */}
-      {(offers.length > 0 || spinEnabled) && (
-        <section className="mx-4 mt-4 space-y-2.5">
-          <div className="flex items-center justify-between px-0.5">
-            <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-muted">
-              Offers &amp; rewards
-            </h2>
-            {offers.length > 0 && (
-              <Link href="/offers" className="text-[12.5px] font-semibold text-accent">
-                See all
-              </Link>
-            )}
-          </div>
-
-          {offers.length > 0 && (
-            <div className="space-y-2">
-              {offers.map((o) => {
-                const applied = offer?.id === o.id;
-                const meetsMin = subtotal >= o.minOrder;
-                return (
-                  <div
-                    key={o.id}
-                    className={cn(
-                      'flex items-center gap-3 rounded-card border bg-surface px-3.5 py-3 shadow-card transition',
-                      applied ? 'border-accent bg-accent-soft/50' : 'border-border',
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-[16px]',
-                        applied
-                          ? 'bg-accent text-accent-fg'
-                          : o.isPrize
-                            ? 'bg-accent-soft text-accent'
-                            : 'bg-surface-2 text-accent',
-                      )}
-                      aria-hidden="true"
-                    >
-                      {o.isPrize ? '🎁' : <Icon name="tag" size={16} />}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[14px] font-semibold text-fg">
-                        {o.title}
-                      </p>
-                      <p className="truncate text-[12px] text-muted">
-                        {o.code ? `${o.code}` : o.isPrize ? 'Won on Spin' : 'Offer'}
-                        {o.minOrder > 0
-                          ? ` · Min. ${formatMoney(o.minOrder, currency)}`
-                          : ''}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={!applied && !meetsMin}
-                      onClick={() => {
-                        if (applied) {
-                          setOffer(null);
-                          toast('Offer removed');
-                        } else {
-                          setOffer({ id: o.id, code: o.code, title: o.title });
-                          toast(`Applied: ${o.title}`);
-                        }
-                      }}
-                      className={cn(
-                        'shrink-0 rounded-pill px-3 py-1.5 text-[12.5px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50',
-                        applied
-                          ? 'border border-accent/40 bg-surface text-accent'
-                          : 'bg-accent text-accent-fg',
-                      )}
-                    >
-                      {applied ? 'Remove' : meetsMin ? 'Apply' : 'Locked'}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {spinEnabled && (
-            <Link
-              href="/games"
-              className="flex items-center gap-3 rounded-card border border-accent/35 bg-accent-soft/60 px-3.5 py-3 shadow-card transition active:scale-[0.99]"
-            >
-              <span
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-accent text-[18px] text-accent-fg"
-                aria-hidden="true"
-              >
-                🎯
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[14px] font-bold text-fg">
-                  Spin to Win a discount
-                </p>
-                <p className="text-[12px] text-muted">
-                  Try your luck — your order stays saved
-                </p>
-              </div>
-              <Icon name="chevron-right" size={18} className="shrink-0 text-accent" />
-            </Link>
-          )}
-        </section>
-      )}
 
       {/* Who is ordering */}
       {mode === 'known' && knownGuest && (

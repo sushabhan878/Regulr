@@ -178,7 +178,15 @@ export const POST = handler(async (req: Request) => {
   // a failed send must not look like a failed order.
   if (billTo) {
     const to = billTo;
-    after(() => sendBill(r, order.id, to, guest.name, updated));
+    const addedItems = updated
+      ? lines.map((l) => ({
+          name: l.item.name,
+          price: l.item.price,
+          quantity: l.quantity,
+          note: l.note ?? null,
+        }))
+      : undefined;
+    after(() => sendBill(r, order.id, to, guest.name, updated, addedItems));
   }
 
   return orderResponse(order, table?.number ?? null, billTo, updated ? 200 : 201, updated);
@@ -223,6 +231,7 @@ async function sendBill(
   to: string,
   guestName: string,
   updated = false,
+  addedItems?: { name: string; price: number; quantity: number; note: string | null }[],
 ) {
   try {
     const detail = await getOrderDetail(r.id, orderId);
@@ -259,6 +268,7 @@ async function sendBill(
           })),
         },
         updated,
+        addedItems,
         orderUrl: urls ? `${urls.menu.replace(/\/$/, '')}/order/${orderId}` : null,
       }),
     );
