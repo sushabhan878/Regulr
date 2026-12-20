@@ -413,9 +413,23 @@ export default function SpinWheel({ onClose }: { onClose: () => void }) {
           </svg>
         </div>
 
-        {/* Wheel 3D Pedestal + Rim */}
-        <div
-          className="relative w-full rounded-full p-2"
+        {/* Wheel 3D Pedestal + Rim (tap anywhere on the wheel to spin) */}
+        <button
+          type="button"
+          onClick={spin}
+          disabled={!status || !status.canSpin || spinning}
+          aria-label={
+            spinning
+              ? 'Spinning the wheel'
+              : status?.canSpin
+                ? 'Tap the wheel to spin'
+                : 'Already spun today'
+          }
+          className={`relative w-full rounded-full p-2 transition-transform duration-150 focus:outline-none focus-visible:ring-4 focus-visible:ring-accent/40 ${
+            status?.canSpin && !spinning
+              ? 'cursor-pointer active:scale-[0.98]'
+              : 'cursor-default'
+          }`}
           style={{
             background:
               'linear-gradient(145deg, #fde68a 0%, #d97706 32%, #78350f 65%, #f59e0b 100%)',
@@ -555,7 +569,7 @@ export default function SpinWheel({ onClose }: { onClose: () => void }) {
               <circle r="4.5" fill="rgb(var(--c-accent))" />
             </svg>
           </div>
-        </div>
+        </button>
 
         {/* Subtle 3D floor shadow */}
         <div
@@ -585,19 +599,17 @@ export default function SpinWheel({ onClose }: { onClose: () => void }) {
           </div>
         )}
 
-        <Button
-          size="lg"
-          loading={spinning}
-          disabled={!status || !status.canSpin || spinning}
-          onClick={spin}
-          className="w-full rounded-pill shadow-glow"
-        >
-          {spinning
-            ? 'Spinning…'
-            : status?.canSpin
-              ? 'Spin the wheel'
-              : 'Already spun today'}
-        </Button>
+        <p className="text-center text-[13.5px] font-semibold tracking-wide text-muted">
+          {spinning ? (
+            <span className="animate-pulse text-accent">Spinning…</span>
+          ) : status?.canSpin ? (
+            <span className="text-accent">Tap the wheel to spin</span>
+          ) : status ? (
+            'Already spun today'
+          ) : (
+            'Loading wheel…'
+          )}
+        </p>
 
         {status && !status.canSpin && status.nextSpinAt && (
           <p className="mt-2.5 text-center text-[12.5px] text-muted">
