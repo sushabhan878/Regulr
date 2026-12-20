@@ -1,3 +1,4 @@
+import { ActiveOrderWidget } from '@/components/customer/active-order-widget';
 import { AppearancePreviewBridge } from '@/components/customer/appearance-preview';
 import { CartProvider } from '@/components/customer/cart-provider';
 import { CartBar } from '@/components/customer/cart-bar';
@@ -18,6 +19,7 @@ export function CustomerFrame({ children, currency }: {
           <main className="flex-1 pb-[calc(150px+env(safe-area-inset-bottom))]">
             {children}
           </main>
+          <ActiveOrderWidget />
           <CartBar currency={currency} />
           <TabBar />
           {/* Inert unless framed by the dashboard's Appearance preview. */}

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { AppHeader } from '@/components/customer/app-header';
 import { OffersList } from '@/components/customer/offers-list';
-import { getActiveTable, getGuest } from '@/lib/data/guest';
+import { getActiveTable, getDeviceId, getGuest } from '@/lib/data/guest';
 import { getOffersForGuest } from '@/lib/data/offers';
 import { requireRestaurant } from '@/lib/data/restaurant';
 
@@ -10,11 +10,12 @@ export const dynamic = 'force-dynamic';
 
 export default async function OffersPage() {
   const restaurant = await requireRestaurant();
-  const [guest, table] = await Promise.all([
+  const [guest, table, deviceId] = await Promise.all([
     getGuest(restaurant.id),
     getActiveTable(restaurant.id),
+    getDeviceId(),
   ]);
-  const offers = await getOffersForGuest(restaurant.id, guest);
+  const offers = await getOffersForGuest(restaurant.id, guest, deviceId);
 
   return (
     <>

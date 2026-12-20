@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { saveActiveOrder } from '@/lib/active-order';
 import { formatMoney } from '@/lib/money';
 import { offMenu, useQuote } from '@/lib/hooks/use-quote';
 import { cn } from '@/lib/utils';
@@ -62,7 +63,6 @@ export function CheckoutFlow({
   const [mobile, setMobile] = useState(guest?.mobile?.replace(/^91/, '') ?? '');
   const [email, setEmail] = useState(guest?.email ?? '');
   const [dob, setDob] = useState(guest?.dob ?? '');
-  const [showDob, setShowDob] = useState(!!guest?.dob);
   const [consent, setConsent] = useState(!!guest);
   const [sentTo, setSentTo] = useState('');
   const [usedSavedEmail, setUsedSavedEmail] = useState(false);
@@ -152,6 +152,12 @@ export function CheckoutFlow({
       setPlaced(true);
       pendingOrder.current = null;
       try { sessionStorage.removeItem(PENDING_ORDER); } catch { /* Storage can be disabled. */ }
+      saveActiveOrder({
+        id: data.id,
+        orderNumber: data.orderNumber,
+        status: data.status ?? 'new',
+        createdAt: data.createdAt ?? new Date().toISOString(),
+      });
       clear();
       toast('Order placed');
       router.push(`/order/${data.id}`);
@@ -171,7 +177,7 @@ export function CheckoutFlow({
     if (!/^[6-9]\d{9}$/.test(mobile.replace(/\D/g, '')))
       local.mobile = 'Enter a 10-digit mobile number';
     if (!EMAIL_RE.test(email.trim())) local.email = 'Enter a valid email address';
-    if (showDob && dob && dob > new Date().toISOString().slice(0, 10))
+    if (dob && dob > new Date().toISOString().slice(0, 10))
       local.dob = 'Check the date';
     if (!consent) local.consent = 'Please accept the privacy notice';
     setErrors(local);
@@ -232,7 +238,7 @@ export function CheckoutFlow({
           mobile,
           code: withCode,
           name: name.trim(),
-          dob: showDob && dob ? dob : null,
+          dob: dob || null,
           consent: true,
         }),
       });
@@ -412,7 +418,6 @@ export function CheckoutFlow({
               setMobile('');
               setEmail('');
               setDob('');
-              setShowDob(false);
               setConsent(false);
               setErrors({});
             }}
@@ -489,25 +494,20 @@ export function CheckoutFlow({
               error={errors.email}
             />
 
-            {showDob ? (
+            <div>
               <Input
                 label="Birthday (optional)"
                 type="date"
                 value={dob}
                 max={new Date().toISOString().slice(0, 10)}
                 onChange={(e) => setDob(e.target.value)}
-                hint="We send you a treat in your birthday week"
                 error={errors.dob}
               />
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowDob(true)}
-                className="flex items-center gap-2 text-[13px] font-semibold text-accent"
-              >
-                <Icon name="cake" size={15} /> Add your birthday for a treat (optional)
-              </button>
-            )}
+              <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-semibold text-accent">
+                <Icon name="cake" size={14} className="shrink-0" />
+                We send you a treat in your birthday week
+              </p>
+            </div>
           </div>
 
           <label className="mt-4 flex items-start gap-3 px-1">

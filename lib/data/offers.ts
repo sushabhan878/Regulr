@@ -85,13 +85,69 @@ export type OfferForGuest = Offer & {
 
 /**
  * The Offers tab: public offers first, then the guest's personal ones
- * (birthday / returning / win-back) marked so the UI can highlight them.
+ * (won wheel prizes / birthday / returning / win-back) marked so the UI can
+ * highlight them.
+ *
+ * Non-prize wheel spins (`offerId = null`, e.g. "Better luck next time") are
+ * never included here. Won wheel prizes appear only for the guest/device that
+ * actually won them within the last 7 days, and only while unused.
  */
 export async function getOffersForGuest(
   restaurantId: string,
   customer: Customer | null,
+  deviceId: string | null = null,
 ): Promise<OfferForGuest[]> {
-  const all = await getActiveOffers(restaurantId);
+  const publicOffers = await getActiveOffers(restaurantId);
+
+  // Include active wheel prize offers won by this guest or device (last 7 days).
+  let wonOffers: Offer[] = [];
+  const winCountByOffer = new Map<string, number>();
+  const owner = customer
+    ? deviceId
+      ? or(eq(gamePlays.customerId, customer.id), eq(gamePlays.deviceId, deviceId))
+      : eq(gamePlays.customerId, customer.id)
+    : deviceId
+      ? eq(gamePlays.deviceId, deviceId)
+      : null;
+
+  if (owner) {
+    const winRows = await db
+      .select({ offerId: gamePlays.offerId, n: count() })
+      .from(gamePlays)
+      .where(
+        and(
+          eq(gamePlays.restaurantId, restaurantId),
+          sql`${gamePlays.offerId} IS NOT NULL`,
+          gte(gamePlays.createdAt, new Date(Date.now() - 7 * 864e5)),
+          owner,
+        ),
+      )
+      .groupBy(gamePlays.offerId);
+
+    const wonIds: string[] = [];
+    for (const r of winRows) {
+      if (r.offerId) {
+        wonIds.push(r.offerId);
+        winCountByOffer.set(r.offerId, Number(r.n));
+      }
+    }
+
+    if (wonIds.length > 0) {
+      wonOffers = await db
+        .select()
+        .from(offers)
+        .where(
+          and(
+            eq(offers.restaurantId, restaurantId),
+            eq(offers.isActive, true),
+            eq(offers.isPrize, true),
+            inArray(offers.id, wonIds),
+          ),
+        );
+    }
+  }
+
+  const all = [...publicOffers, ...wonOffers];
 
   const freeItemIds = all.map((o) => o.freeItemId).filter(Boolean) as string[];
   const freeItems = freeItemIds.length
@@ -114,20 +170,28 @@ export async function getOffersForGuest(
       )
     : new Map<string, number>();
 
-  const decorated = all.map<OfferForGuest>((o) => {
-    const result = checkEligibility({
-      offer: o,
-      customer,
-      redemptions: redemptions.get(o.id) ?? 0,
+  const decorated = all
+    .filter((o) => {
+      // Hide a won wheel prize once the guest has redeemed all their wins.
+      if (!o.isPrize) return true;
+      const used = redemptions.get(o.id) ?? 0;
+      const wins = winCountByOffer.get(o.id) ?? 0;
+      return wins > used;
+    })
+    .map<OfferForGuest>((o) => {
+      const result = checkEligibility({
+        offer: o,
+        customer,
+        redemptions: redemptions.get(o.id) ?? 0,
+      });
+      return {
+        ...o,
+        eligible: result.eligible,
+        reason: result.eligible ? undefined : result.reason,
+        personal: o.isPrize || o.audience !== 'all',
+        freeItemName: o.freeItemId ? nameOf.get(o.freeItemId) ?? null : null,
+      };
     });
-    return {
-      ...o,
-      eligible: result.eligible,
-      reason: result.eligible ? undefined : result.reason,
-      personal: o.audience !== 'all',
-      freeItemName: o.freeItemId ? nameOf.get(o.freeItemId) ?? null : null,
-    };
-  });
 
   // Eligible first, personal before public, then biggest minimum last.
   return decorated.sort((a, b) => {

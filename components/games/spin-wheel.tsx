@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { useToast } from '@/components/ui/toast';
-import { useCart } from '@/components/customer/cart-provider';
 import { formatMoney } from '@/lib/money';
 import { GameShell } from './game-shell';
 
@@ -75,7 +74,6 @@ const WEDGE_FILL = [
 export default function SpinWheel({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const { toast } = useToast();
-  const { setOffer } = useCart();
 
   const [status, setStatus] = useState<Status | null>(null);
   const [angle, setAngle] = useState(0);
@@ -137,9 +135,17 @@ export default function SpinWheel({ onClose }: { onClose: () => void }) {
         landing.current = null;
         setResult(data as Result);
         setSpinning(false);
-        setStatus((s) => (s ? { ...s, canSpin: false } : s));
+        setStatus((s) =>
+          s
+            ? {
+                ...s,
+                canSpin: false,
+                lastPrize: data.offer ?? null,
+              }
+            : s,
+        );
         if (data.offer) {
-          toast(`You won: ${data.label}`);
+          toast('Gift unlocked! Check your Offers tab.');
         }
       }, 4200);
     } catch {
@@ -148,19 +154,9 @@ export default function SpinWheel({ onClose }: { onClose: () => void }) {
     }
   }
 
-  function claimOffer(offer: PrizeOffer) {
-    setOffer({
-      id: offer.id,
-      code: offer.code,
-      title: offer.title,
-    });
-    toast('Prize saved to your cart');
-    router.push('/');
-  }
-
-  function claim() {
-    if (!result?.offer) return;
-    claimOffer(result.offer);
+  function viewOffers() {
+    setResult(null);
+    router.push('/offers');
   }
 
   if (status && !status.enabled) {
@@ -248,78 +244,50 @@ export default function SpinWheel({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="mt-5 w-full max-w-[300px]">
-        {result ? (
-          <div className="animate-pop text-center">
-            <p className="text-[13px] uppercase tracking-wide text-muted">
-              {result.offer ? 'You won' : 'Result'}
+        {status && !status.canSpin && status.lastPrize && (
+          <div className="mb-3 rounded-card border border-accent/30 bg-accent-soft/60 p-3.5 text-center">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-accent">
+              🎁 Saved in Offers
             </p>
-            <p className="mt-1 text-xl font-bold">{result.label}</p>
-            {result.offer ? (
-              <>
-                <Button size="lg" className="mt-4" onClick={claim}>
-                  <Icon name="gift" size={17} /> Use it on this order
-                </Button>
-                <div className="mt-2.5 space-y-0.5 text-[12px] text-muted">
-                  {result.offer.code && <p>Code {result.offer.code}</p>}
-                  {formatTerms(result.offer).length > 0 && (
-                    <p>{formatTerms(result.offer).join(' · ')}</p>
-                  )}
-                </div>
-              </>
-            ) : (
-              <p className="mt-2 text-[13px] text-muted">
-                Come back in {result.nextSpinHours} hours for another go.
+            <p className="mt-1 text-[15px] font-bold text-fg">
+              {status.lastPrize.title}
+            </p>
+            {formatTerms(status.lastPrize).length > 0 && (
+              <p className="mt-0.5 text-[11.5px] text-muted">
+                {formatTerms(status.lastPrize).join(' · ')}
               </p>
-            )}
-          </div>
-        ) : (
-          <>
-            {status && !status.canSpin && status.lastPrize && (
-              <div className="mb-3 rounded-control border border-accent/30 bg-accent-soft/60 p-3 text-center">
-                <p className="text-[12px] uppercase tracking-wide text-muted">
-                  Your active prize
-                </p>
-                <p className="mt-0.5 text-[14.5px] font-bold">
-                  {status.lastPrize.title}
-                </p>
-                {formatTerms(status.lastPrize).length > 0 && (
-                  <p className="mt-0.5 text-[11.5px] text-muted">
-                    {formatTerms(status.lastPrize).join(' · ')}
-                  </p>
-                )}
-                <Button
-                  size="sm"
-                  className="mt-2.5 w-full"
-                  onClick={() => claimOffer(status.lastPrize!)}
-                >
-                  <Icon name="gift" size={14} /> Use it on this order
-                </Button>
-              </div>
             )}
             <Button
-              size="lg"
-              loading={spinning}
-              disabled={!status || !status.canSpin || spinning}
-              onClick={spin}
+              size="sm"
+              className="mt-3 w-full"
+              onClick={viewOffers}
             >
-              {spinning
-                ? 'Spinning…'
-                : status?.canSpin
-                  ? 'Spin the wheel'
-                  : 'Already spun today'}
+              <Icon name="tag" size={14} /> View in Offers
             </Button>
-            {status && !status.canSpin && status.nextSpinAt && (
-              <p className="mt-2 text-center text-[12.5px] text-muted">
-                Next spin after{' '}
-                {new Date(status.nextSpinAt).toLocaleString('en-IN', {
-                  hour: 'numeric',
-                  minute: '2-digit',
-                  day: 'numeric',
-                  month: 'short',
-                })}
-              </p>
-            )}
-          </>
+          </div>
+        )}
+        <Button
+          size="lg"
+          loading={spinning}
+          disabled={!status || !status.canSpin || spinning}
+          onClick={spin}
+        >
+          {spinning
+            ? 'Spinning…'
+            : status?.canSpin
+              ? 'Spin the wheel'
+              : 'Already spun today'}
+        </Button>
+        {status && !status.canSpin && status.nextSpinAt && (
+          <p className="mt-2 text-center text-[12.5px] text-muted">
+            Next spin after{' '}
+            {new Date(status.nextSpinAt).toLocaleString('en-IN', {
+              hour: 'numeric',
+              minute: '2-digit',
+              day: 'numeric',
+              month: 'short',
+            })}
+          </p>
         )}
 
         {error && (
@@ -329,6 +297,105 @@ export default function SpinWheel({ onClose }: { onClose: () => void }) {
           </p>
         )}
       </div>
+
+      {/* Surprise mystery gift popup centered on the mobile screen */}
+      {result && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={result.offer ? 'Surprise gift unlocked' : 'Spin result'}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-5 backdrop-blur-sm animate-fade-in"
+          onClick={() => setResult(null)}
+        >
+          <div
+            className="relative w-full max-w-[330px] overflow-hidden rounded-3xl border border-border bg-surface p-6 text-center shadow-2xl animate-pop"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Top celebratory glow */}
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-x-0 top-0 h-28 ${
+                result.offer
+                  ? 'bg-gradient-to-b from-accent/25 via-accent/10 to-transparent'
+                  : 'bg-gradient-to-b from-surface-2 to-transparent'
+              }`}
+            />
+
+            <div className="relative">
+              <div
+                className={`mx-auto flex h-20 w-20 items-center justify-center rounded-3xl text-5xl shadow-lg ${
+                  result.offer
+                    ? 'bg-accent/15 ring-4 ring-accent/20 animate-bounce'
+                    : 'bg-surface-2'
+                }`}
+                aria-hidden="true"
+              >
+                {result.offer ? '🎁' : '✨'}
+              </div>
+
+              <p
+                className={`mt-4 text-[11.5px] font-bold uppercase tracking-[0.16em] ${
+                  result.offer ? 'text-accent' : 'text-muted'
+                }`}
+              >
+                {result.offer ? 'Surprise Gift Unlocked!' : 'Not this time'}
+              </p>
+
+              <h2 className="mt-1.5 text-[24px] font-extrabold leading-tight text-fg">
+                {result.label}
+              </h2>
+
+              {result.offer ? (
+                <>
+                  {result.offer.code && (
+                    <div className="mt-3 inline-flex items-center gap-1.5 rounded-pill border border-accent/30 bg-accent-soft px-3.5 py-1 font-mono text-[13px] font-bold tracking-wider text-accent">
+                      <Icon name="tag" size={13} />
+                      {result.offer.code}
+                    </div>
+                  )}
+
+                  {formatTerms(result.offer).length > 0 && (
+                    <p className="mt-2.5 text-[12.5px] leading-relaxed text-muted">
+                      {formatTerms(result.offer).join(' · ')}
+                    </p>
+                  )}
+
+                  <p className="mt-2 text-[12.5px] text-muted">
+                    Saved to your <strong className="font-semibold text-fg">Offers</strong> tab. Apply it anytime on your order.
+                  </p>
+
+                  <div className="mt-5 flex flex-col gap-2">
+                    <Button size="lg" className="w-full" onClick={viewOffers}>
+                      <Icon name="gift" size={17} /> View in Offers
+                    </Button>
+                    <button
+                      type="button"
+                      onClick={() => setResult(null)}
+                      className="rounded-control py-2 text-[13.5px] font-medium text-muted transition hover:text-fg"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
+                    No offer this round. Come back in {result.nextSpinHours} hours for another spin!
+                  </p>
+                  <Button
+                    size="lg"
+                    variant="secondary"
+                    className="mt-5 w-full"
+                    onClick={() => setResult(null)}
+                  >
+                    Close
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </GameShell>
   );
 }
