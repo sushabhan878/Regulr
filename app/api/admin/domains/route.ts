@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 
 /** Both sites' current addresses, plus any custom domains and their state. */
 export const GET = handler(async () => {
-  const ctx = await adminContext();
+  const ctx = await adminContext({ ownerOnly: true });
   if (!ctx.ok) return ctx.response;
 
   const { restaurant } = ctx;

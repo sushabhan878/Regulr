@@ -1,11 +1,13 @@
+import { redirect } from 'next/navigation';
 import { MenuManager } from '@/components/admin/menu-manager';
 import { PageTitle } from '@/components/admin/page-title';
-import { adminPageContext } from '@/lib/auth';
+import { adminPageContext, canEdit } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export default async function MenuAdminPage() {
-  const { restaurant } = await adminPageContext();
+  const { restaurant, session } = await adminPageContext();
+  if (!canEdit(session)) redirect('/admin/orders');
   return (
     <>
       <PageTitle

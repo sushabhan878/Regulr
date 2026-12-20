@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, api } from '@/lib/admin/client';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
-import { Input, Select } from '@/components/ui/field';
+import { Input } from '@/components/ui/field';
 import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
@@ -440,18 +440,37 @@ function InviteModal({
           onChange={(e) => setName(e.target.value)}
           placeholder="Optional"
         />
-        <Select
-          label="What they can do"
-          value={role}
-          onChange={(e) =>
-            setRole(e.target.value as 'owner' | 'manager' | 'staff')
-          }
-          hint={ROLE_HELP[role]}
-        >
-          <option value="staff">Staff</option>
-          <option value="manager">Manager</option>
-          <option value="owner">Owner</option>
-        </Select>
+        <div>
+          <span className="label block">What they can do</span>
+          <div
+            role="radiogroup"
+            aria-label="What they can do"
+            className="grid grid-cols-3 gap-2"
+          >
+            {(['staff', 'manager', 'owner'] as const).map((r) => {
+              const active = role === r;
+              return (
+                <button
+                  key={r}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setRole(r)}
+                  className={cn(
+                    'flex items-center justify-center gap-1.5 rounded-control border px-3 py-2.5 text-[14.5px] font-semibold capitalize transition',
+                    active
+                      ? 'border-accent bg-accent-soft text-accent'
+                      : 'border-border bg-surface-2 text-muted hover:border-muted/60 hover:text-fg',
+                  )}
+                >
+                  {active && <Icon name="check" size={14} strokeWidth={2.8} />}
+                  {r}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-[13px] text-muted">{ROLE_HELP[role]}</p>
+        </div>
 
         <div>
           <div className="flex items-end gap-2">

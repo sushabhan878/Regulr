@@ -11,7 +11,7 @@ import { changePasswordSchema } from '@/lib/validation';
 export const dynamic = 'force-dynamic';
 
 export const POST = handler(async (req: Request) => {
-  const ctx = await adminContext();
+  const ctx = await adminContext({ ownerOnly: true });
   if (!ctx.ok) return ctx.response;
 
   const { data, response } = await parseBody(req, changePasswordSchema);

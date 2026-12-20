@@ -11,7 +11,7 @@ export const GET = handler(async () => {
   // The roster carries colleagues' email addresses and sign-in times. A shift
   // account is the one most likely to be shared around a kitchen, so it does
   // not get the list.
-  const ctx = await adminContext({ write: true });
+  const ctx = await adminContext({ ownerOnly: true });
   if (!ctx.ok) return ctx.response;
   return ok({ data: await teamFor(ctx.restaurant.id) });
 });

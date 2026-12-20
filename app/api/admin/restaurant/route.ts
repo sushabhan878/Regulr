@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 
 export const PUT = handler(async (req: Request) => {
   // The restaurant profile is an owner or manager change, not a staff one.
-  const ctx = await adminContext({ write: true });
+  const ctx = await adminContext({ ownerOnly: true });
   if (!ctx.ok) return ctx.response;
 
   const { data, response } = await parseBody(req, profileSchema);

@@ -3,6 +3,7 @@
 import { cdnImage, IMG } from '@/lib/images';
 import { BrandMark } from '@/components/ui/brand-mark';
 import { useAppearancePreview } from './appearance-preview';
+import { ThemeModeToggle } from './theme-mode-toggle';
 
 /**
  * The header's markup. A client component only so that, inside the
@@ -66,7 +67,10 @@ export function AppHeaderView({
             <p className="truncate text-[12px] text-muted">{subtitle}</p>
           </div>
 
-          {aside}
+          <div className="flex shrink-0 items-center gap-2">
+            <ThemeModeToggle />
+            {aside}
+          </div>
         </div>
       </div>
     </header>

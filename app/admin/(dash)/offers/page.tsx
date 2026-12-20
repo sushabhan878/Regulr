@@ -1,12 +1,14 @@
+import { redirect } from 'next/navigation';
 import { OffersManager } from '@/components/admin/offers-manager';
 import { PageTitle } from '@/components/admin/page-title';
-import { adminPageContext } from '@/lib/auth';
+import { adminPageContext, canEdit } from '@/lib/auth';
 import { getMenuItemNames } from '@/lib/data/menu';
 
 export const dynamic = 'force-dynamic';
 
 export default async function OffersAdminPage() {
-  const { restaurant } = await adminPageContext();
+  const { restaurant, session } = await adminPageContext();
+  if (!canEdit(session)) redirect('/admin/orders');
   const items = await getMenuItemNames(restaurant.id);
 
   return (

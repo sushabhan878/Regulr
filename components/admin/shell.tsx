@@ -51,6 +51,34 @@ export function AdminShell({
   const router = useRouter();
   const [drawer, setDrawer] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [mode, setMode] = useState<'dark' | 'light'>('dark');
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('regulr-admin-mode');
+      if (saved === 'light' || saved === 'dark') setMode(saved);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  useEffect(() => {
+    const isLight = mode === 'light';
+    document.documentElement.style.background = isLight ? '#f7f5f2' : '#0c0a08';
+    document.documentElement.style.colorScheme = isLight ? 'light' : 'dark';
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', isLight ? '#f7f5f2' : '#0c0a08');
+  }, [mode]);
+
+  function toggleMode() {
+    const next = mode === 'dark' ? 'light' : 'dark';
+    setMode(next);
+    try {
+      localStorage.setItem('regulr-admin-mode', next);
+    } catch {
+      // Ignore storage errors
+    }
+  }
 
   // The tab just clicked, highlighted at once rather than when the new screen
   // arrives. Cleared once the address has caught up (or the click led
@@ -71,8 +99,9 @@ export function AdminShell({
   const nav = (
     <nav className="flex flex-col gap-0.5 p-2" aria-label="Dashboard">
       {NAV.filter((item) => {
+        if (role === 'staff') return item.href === '/admin/orders';
+        if (item.href === '/admin/profile') return role === 'owner';
         if (item.href === '/admin/website') return showWebsiteEditor;
-        if (item.href === '/admin/customers') return role !== 'staff';
         return true;
       }).map((item) => (
         <Link
@@ -119,7 +148,7 @@ export function AdminShell({
     // only <main> scrolls, so the navigation is always one click away however
     // far down a long list of orders or dishes someone is.
     <div
-      data-theme="regulr"
+      data-theme={mode === 'light' ? 'regulr-light' : 'regulr'}
       className="admin-ui flex h-dvh overflow-hidden bg-surface-2 text-fg"
     >
       <div className="flex h-full w-full">
@@ -134,26 +163,50 @@ export function AdminShell({
           )}
           <div className="hide-scrollbar flex-1 overflow-y-auto">{nav}</div>
           <div className="border-t border-border p-3">
-            <Link
-              href="/admin/profile#account"
-              className="flex items-center gap-2 rounded-control px-1 py-1 hover:bg-surface-2"
+            {role === 'owner' ? (
+              <Link
+                href="/admin/profile#account"
+                className="flex items-center gap-2 rounded-control px-1 py-1 hover:bg-surface-2"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-accent-soft text-[13px] font-bold text-accent">
+                  {(adminName || adminEmail).slice(0, 1).toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14px] font-semibold leading-tight">
+                    {adminName || adminEmail}
+                  </span>
+                  <span className="block truncate text-[12.5px] text-muted">
+                    {adminName ? adminEmail : 'Owner'}
+                  </span>
+                </span>
+              </Link>
+            ) : (
+              <div className="flex items-center gap-2 rounded-control px-1 py-1">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-accent-soft text-[13px] font-bold text-accent">
+                  {(adminName || adminEmail).slice(0, 1).toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14px] font-semibold leading-tight">
+                    {adminName || adminEmail}
+                  </span>
+                  <span className="block truncate text-[12.5px] text-muted">
+                    {adminName ? adminEmail : role ? ROLE_LABEL[role] : 'Signed in'}
+                  </span>
+                </span>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={toggleMode}
+              className="mt-2 flex w-full items-center gap-2 rounded-control px-2 py-2 text-[14.5px] font-medium text-muted hover:bg-surface-2 hover:text-fg"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-accent-soft text-[13px] font-bold text-accent">
-                {(adminName || adminEmail).slice(0, 1).toUpperCase()}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px] font-semibold leading-tight">
-                  {adminName || adminEmail}
-                </span>
-                <span className="block truncate text-[12.5px] text-muted">
-                  {adminName ? adminEmail : role ? ROLE_LABEL[role] : 'Signed in'}
-                </span>
-              </span>
-            </Link>
+              <Icon name={mode === 'dark' ? 'sun' : 'moon'} size={16} />
+              {mode === 'dark' ? 'Light mode' : 'Dark mode'}
+            </button>
             <button
               onClick={signOut}
               disabled={signingOut}
-              className="mt-2 flex w-full items-center gap-2 rounded-control px-2 py-2 text-[14.5px] font-medium text-muted hover:bg-surface-2 hover:text-danger"
+              className="mt-1 flex w-full items-center gap-2 rounded-control px-2 py-2 text-[14.5px] font-medium text-muted hover:bg-surface-2 hover:text-danger"
             >
               <Icon name="logout" size={16} /> Sign out
             </button>
@@ -180,8 +233,16 @@ export function AdminShell({
               <div className="hide-scrollbar flex-1 overflow-y-auto">{nav}</div>
               <div className="border-t border-border p-3">
                 <button
+                  type="button"
+                  onClick={toggleMode}
+                  className="flex w-full items-center gap-2 rounded-control px-2 py-2 text-[14.5px] font-medium text-muted hover:bg-surface-2 hover:text-fg"
+                >
+                  <Icon name={mode === 'dark' ? 'sun' : 'moon'} size={16} />
+                  {mode === 'dark' ? 'Light mode' : 'Dark mode'}
+                </button>
+                <button
                   onClick={signOut}
-                  className="flex w-full items-center gap-2 rounded-control px-2 py-2 text-[14.5px] font-medium text-danger"
+                  className="mt-1 flex w-full items-center gap-2 rounded-control px-2 py-2 text-[14.5px] font-medium text-danger"
                 >
                   <Icon name="logout" size={16} /> Sign out
                 </button>

@@ -34,7 +34,7 @@ export const GET = handler(async () => {
 });
 
 export const PATCH = handler(async (req: Request) => {
-  const ctx = await adminContext();
+  const ctx = await adminContext({ ownerOnly: true });
   if (!ctx.ok) return ctx.response;
 
   const { data, response } = await parseBody(req, accountNameSchema);

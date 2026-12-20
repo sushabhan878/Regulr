@@ -143,3 +143,79 @@
 [data-theme='regulr'] h2 {
   letter-spacing: -0.02em;
 }
+
+/* Light mode for the Regulr dashboard. */
+[data-theme='regulr-light'] {
+  --c-bg: 247 245 242;
+  --c-surface: 255 255 255;
+  --c-surface-2: 242 238 232;
+  --c-border: 226 219 209;
+  --c-fg: 24 19 15;
+  --c-muted: 108 96 84;
+  --c-accent: 234 88 12;
+  --c-accent-fg: 255 255 255;
+  --c-accent-soft: 255 237 226;
+  --c-success: 22 128 74;
+  --c-warning: 180 100 10;
+  --c-danger: 210 48 48;
+
+  --r-card: 16px;
+  --r-control: 10px;
+  --r-pill: 999px;
+
+  --f-heading: 'Bricolage Grotesque Variable', var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --f-body: 'DM Sans Variable', var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+
+  --shadow-card: 0 1px 2px rgb(24 19 15 / 0.04), 0 8px 24px -16px rgb(24 19 15 / 0.1);
+  --shadow-float: 0 24px 60px -24px rgb(24 19 15 / 0.25);
+  --shadow-glow: 0 8px 22px -10px rgb(234 88 12 / 0.45);
+
+  --card-border-width: 1px;
+}
+
+[data-theme='regulr-light'] h1,
+[data-theme='regulr-light'] h2 {
+  letter-spacing: -0.02em;
+}
+
+/* ---------------------------------------------------------------------------
+   Guest app Light / Dark polarity overrides.
+   Lets guests switch between light and dark mode on ANY restaurant theme
+   while keeping that theme's fonts, corner radii and accent colour.
+--------------------------------------------------------------------------- */
+[data-theme='classic_warm'][data-mode='dark'] {
+  --c-bg: 22 18 14;
+  --c-surface: 34 28 22;
+  --c-surface-2: 45 37 29;
+  --c-border: 66 55 43;
+  --c-fg: 247 240 228;
+  --c-muted: 182 167 146;
+  --c-accent-soft: 64 36 20;
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 10px 26px -14px rgb(0 0 0 / 0.7);
+  --shadow-float: 0 -8px 28px -12px rgb(0 0 0 / 0.85);
+}
+
+[data-theme='minimal_fresh'][data-mode='dark'] {
+  --c-bg: 12 14 18;
+  --c-surface: 20 24 30;
+  --c-surface-2: 28 33 42;
+  --c-border: 48 56 68;
+  --c-fg: 242 245 248;
+  --c-muted: 156 165 178;
+  --c-accent-soft: 24 38 66;
+  --shadow-card: none;
+  --shadow-float: 0 -1px 0 rgb(48 56 68 / 1);
+}
+
+[data-theme='modern_dark'][data-mode='light'] {
+  --c-bg: 246 247 249;
+  --c-surface: 255 255 255;
+  --c-surface-2: 236 239 244;
+  --c-border: 214 220 229;
+  --c-fg: 15 18 24;
+  --c-muted: 96 104 118;
+  --c-accent-soft: 222 248 238;
+  --shadow-card: 0 1px 2px rgb(15 18 24 / 0.05), 0 10px 24px -14px rgb(15 18 24 / 0.12);
+  --shadow-float: 0 -4px 20px -10px rgb(15 18 24 / 0.18);
+  --shadow-glow: 0 6px 20px -10px rgb(var(--c-accent) / 0.45);
+}

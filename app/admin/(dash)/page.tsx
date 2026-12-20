@@ -1,16 +1,17 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { MiniBars, StatCard } from '@/components/admin/stat-card';
 import { PageTitle } from '@/components/admin/page-title';
 import { Icon } from '@/components/ui/icon';
 import { getDashboardStats } from '@/lib/admin/stats';
 import { formatMoney } from '@/lib/money';
-import { cloudinaryConfigured } from '@/lib/cloudinary';
-import { adminPageContext } from '@/lib/auth';
+import { adminPageContext, canEdit } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export default async function OverviewPage() {
-  const { restaurant } = await adminPageContext();
+  const { restaurant, session } = await adminPageContext();
+  if (!canEdit(session)) redirect('/admin/orders');
   const stats = await getDashboardStats(restaurant.id);
   const openTotal = stats.open.new + stats.open.preparing + stats.open.ready;
   const money = (v: number) => formatMoney(v, restaurant.currency);
@@ -148,11 +149,6 @@ export default async function OverviewPage() {
               Setup checklist
             </h2>
             <ul className="space-y-2.5 text-[15px]">
-              <Check
-                done={cloudinaryConfigured()}
-                label="Cloudinary connected"
-                hint="Needed to upload menu photos, logo and cover."
-              />
               <Check
                 done={!!restaurant.logoUrl}
                 label="Logo uploaded"

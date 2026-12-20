@@ -32,6 +32,10 @@ export async function getAdminSession(): Promise<AdminSession | null> {
 export const canEdit = (session: AdminSession) =>
   session.role === 'owner' || session.role === 'manager';
 
+/** Owner-only access (Profile, restaurant settings, billing, team, domains). */
+export const isOwner = (session: AdminSession) =>
+  session.role === 'owner' || Boolean(session.platform);
+
 /**
  * A session minted before the password changed is refused: that is what makes
  * changing a password end the sessions on other devices.
@@ -76,6 +80,8 @@ export type AdminContext =
 export async function adminContext(options?: {
   /** Reject `staff`, who may work orders but not change settings or the menu. */
   write?: boolean;
+  /** Reject anyone other than `owner` (or platform admin). */
+  ownerOnly?: boolean;
 }): Promise<AdminContext> {
   const session = await getAdminSession();
 
@@ -116,6 +122,17 @@ export async function adminContext(options?: {
     role: state.role,
     platform: state.isPlatformAdmin || undefined,
   };
+
+  if (options?.ownerOnly && !isOwner(live)) {
+    return {
+      ok: false,
+      response: fail(
+        403,
+        'forbidden',
+        'Only an owner can access or change this.',
+      ),
+    };
+  }
 
   if (options?.write && !canEdit(live)) {
     return {

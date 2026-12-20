@@ -6,22 +6,60 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { useToast } from '@/components/ui/toast';
 import { useCart } from '@/components/customer/cart-provider';
+import { formatMoney } from '@/lib/money';
 import { GameShell } from './game-shell';
+
+type PrizeOffer = {
+  id: string;
+  title: string;
+  code: string | null;
+  type?: 'percent' | 'flat' | 'free_item';
+  value?: number;
+  minOrder?: number;
+  endsAt?: string | null;
+  perCustomerLimit?: number;
+  currency?: string;
+};
 
 type Status = {
   enabled: boolean;
   canSpin: boolean;
   cooldownHours?: number;
   nextSpinAt?: string | null;
+  lastPrize?: PrizeOffer | null;
   prizes: { label: string }[];
 };
 
 type Result = {
   index: number;
   label: string;
-  offer: { id: string; title: string; code: string | null } | null;
+  offer: PrizeOffer | null;
   nextSpinHours: number;
 };
+
+function formatTerms(offer: PrizeOffer): string[] {
+  const terms: string[] = [];
+  const cur = offer.currency ?? 'INR';
+  if (offer.minOrder && offer.minOrder > 0) {
+    terms.push(`Min. order ${formatMoney(offer.minOrder, cur)}`);
+  }
+  if (offer.endsAt) {
+    const dt = new Date(offer.endsAt).toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+    terms.push(`Valid until ${dt}`);
+  }
+  if (offer.perCustomerLimit && offer.perCustomerLimit > 0) {
+    terms.push(
+      offer.perCustomerLimit === 1
+        ? 'Once per guest'
+        : `Up to ${offer.perCustomerLimit}× per guest`,
+    );
+  }
+  return terms;
+}
 
 const WEDGE_FILL = [
   'rgb(var(--c-accent) / 0.92)',
@@ -110,15 +148,19 @@ export default function SpinWheel({ onClose }: { onClose: () => void }) {
     }
   }
 
-  function claim() {
-    if (!result?.offer) return;
+  function claimOffer(offer: PrizeOffer) {
     setOffer({
-      id: result.offer.id,
-      code: result.offer.code,
-      title: result.offer.title,
+      id: offer.id,
+      code: offer.code,
+      title: offer.title,
     });
     toast('Prize saved to your cart');
     router.push('/');
+  }
+
+  function claim() {
+    if (!result?.offer) return;
+    claimOffer(result.offer);
   }
 
   if (status && !status.enabled) {
@@ -217,11 +259,12 @@ export default function SpinWheel({ onClose }: { onClose: () => void }) {
                 <Button size="lg" className="mt-4" onClick={claim}>
                   <Icon name="gift" size={17} /> Use it on this order
                 </Button>
-                {result.offer.code && (
-                  <p className="mt-2 text-[12px] text-muted">
-                    Code {result.offer.code} · valid 7 days
-                  </p>
-                )}
+                <div className="mt-2.5 space-y-0.5 text-[12px] text-muted">
+                  {result.offer.code && <p>Code {result.offer.code}</p>}
+                  {formatTerms(result.offer).length > 0 && (
+                    <p>{formatTerms(result.offer).join(' · ')}</p>
+                  )}
+                </div>
               </>
             ) : (
               <p className="mt-2 text-[13px] text-muted">
@@ -231,6 +274,28 @@ export default function SpinWheel({ onClose }: { onClose: () => void }) {
           </div>
         ) : (
           <>
+            {status && !status.canSpin && status.lastPrize && (
+              <div className="mb-3 rounded-control border border-accent/30 bg-accent-soft/60 p-3 text-center">
+                <p className="text-[12px] uppercase tracking-wide text-muted">
+                  Your active prize
+                </p>
+                <p className="mt-0.5 text-[14.5px] font-bold">
+                  {status.lastPrize.title}
+                </p>
+                {formatTerms(status.lastPrize).length > 0 && (
+                  <p className="mt-0.5 text-[11.5px] text-muted">
+                    {formatTerms(status.lastPrize).join(' · ')}
+                  </p>
+                )}
+                <Button
+                  size="sm"
+                  className="mt-2.5 w-full"
+                  onClick={() => claimOffer(status.lastPrize!)}
+                >
+                  <Icon name="gift" size={14} /> Use it on this order
+                </Button>
+              </div>
+            )}
             <Button
               size="lg"
               loading={spinning}

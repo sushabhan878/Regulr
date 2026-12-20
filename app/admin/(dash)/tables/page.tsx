@@ -1,12 +1,14 @@
+import { redirect } from 'next/navigation';
 import { PageTitle } from '@/components/admin/page-title';
 import { TablesManager } from '@/components/admin/tables-manager';
-import { adminPageContext } from '@/lib/auth';
+import { adminPageContext, canEdit } from '@/lib/auth';
 import { siteUrls } from '@/lib/data/urls';
 
 export const dynamic = 'force-dynamic';
 
 export default async function TablesAdminPage() {
-  const { restaurant } = await adminPageContext();
+  const { restaurant, session } = await adminPageContext();
+  if (!canEdit(session)) redirect('/admin/orders');
   // The QR codes have to carry this restaurant's own guest address, not the
   // deployment's: they get printed and stuck to tables.
   const urls = await siteUrls({ restaurantId: restaurant.id, slug: restaurant.slug });

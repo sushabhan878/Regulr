@@ -1,9 +1,11 @@
 import { cookies } from 'next/headers';
 import { and, desc, eq, gte } from 'drizzle-orm';
 import { db } from '@/db';
-import { gamePlays, offers } from '@/db/schema';
+import { gamePlays, offers, type Offer } from '@/db/schema';
 import { handler, notFound, ok, tooMany } from '@/lib/api';
 import { getGuest } from '@/lib/data/guest';
+import { redemptionCount } from '@/lib/data/offers';
+import { checkEligibility } from '@/lib/offers';
 import { rateLimit } from '@/lib/rate-limit';
 import { gamesConfig, getRestaurant } from '@/lib/data/restaurant';
 import { DEVICE_COOKIE } from '@/lib/session';
@@ -21,6 +23,40 @@ function pick<T extends { weight: number }>(prizes: T[]): T | null {
     if (roll <= 0) return p;
   }
   return pool[pool.length - 1];
+}
+
+function serializePrizeOffer(row: Offer, currency: string) {
+  return {
+    id: row.id,
+    title: row.title,
+    code: row.code,
+    type: row.type,
+    value: row.value,
+    minOrder: row.minOrder,
+    endsAt: row.endsAt ? new Date(row.endsAt).toISOString() : null,
+    perCustomerLimit: row.perCustomerLimit,
+    currency,
+  };
+}
+
+/**
+ * Only return an offer when it actually passes all non-subtotal terms and
+ * conditions (active, date window, usage limit, per-customer limit, audience).
+ * `minOrder` is checked when the guest places an order, and returned as part
+ * of the prize terms so they can see it upfront.
+ */
+async function eligiblePrizeOffer(
+  row: Offer | undefined,
+  guest: Awaited<ReturnType<typeof getGuest>>,
+) {
+  if (!row) return null;
+  const redemptions = guest ? await redemptionCount(row.id, guest.id) : 0;
+  const check = checkEligibility({
+    offer: row,
+    customer: guest,
+    redemptions,
+  });
+  return check.eligible ? row : null;
 }
 
 export const POST = handler(async () => {
@@ -67,12 +103,7 @@ export const POST = handler(async () => {
     );
   }
 
-  // The check above reads the last play and then we write a new one, which
-  // leaves room between the two: two taps a few milliseconds apart both found
-  // nothing and both span, so one cooldown yielded two prizes. This is the
-  // same question asked atomically - one upsert, decided inside Postgres - and
-  // it is what actually holds the line. The friendlier message above survives
-  // because it answers the ordinary case first.
+  // Atomic cooldown check so rapid double-taps cannot win two prizes.
   const slot = await rateLimit(
     `spin:${r.id}:${guest?.id ?? deviceId}`,
     1,
@@ -89,32 +120,56 @@ export const POST = handler(async () => {
   /* ------------------------------- spin --------------------------------- */
 
   const prizes = config.spin.prizes;
-  const winner = pick(prizes);
-  const index = winner ? prizes.indexOf(winner) : 0;
+  // Filter out prizes whose linked offer is inactive, expired, not started,
+  // over its usage limit, or ineligible for this guest so we never promise a
+  // discount that checkout will reject.
+  const eligiblePrizes: typeof prizes = [];
+  const validOffers = new Map<string, Offer>();
 
-  let prizeOffer: { id: string; title: string; code: string | null } | null = null;
-  if (winner?.offerId) {
+  for (const p of prizes) {
+    if (p.weight <= 0) continue;
+    if (!p.offerId) {
+      eligiblePrizes.push(p);
+      continue;
+    }
     const row = await db.query.offers.findFirst({
-      where: and(eq(offers.restaurantId, r.id), eq(offers.id, winner.offerId)),
+      where: and(eq(offers.restaurantId, r.id), eq(offers.id, p.offerId)),
     });
-    if (row?.isActive) {
-      prizeOffer = { id: row.id, title: row.title, code: row.code };
+    const okOffer = await eligiblePrizeOffer(row, guest);
+    if (okOffer) {
+      validOffers.set(okOffer.id, okOffer);
+      eligiblePrizes.push(p);
     }
   }
+
+  const winner =
+    pick(eligiblePrizes) ??
+    pick(prizes.filter((p) => !p.offerId)) ??
+    prizes[0];
+  const index = Math.max(0, prizes.indexOf(winner));
+
+  const winningOfferRow = winner?.offerId ? validOffers.get(winner.offerId) ?? null : null;
+  const prizeOffer = winningOfferRow
+    ? serializePrizeOffer(winningOfferRow, r.currency)
+    : null;
 
   await db.insert(gamePlays).values({
     restaurantId: r.id,
     game: 'spin',
     customerId: guest?.id ?? null,
     deviceId,
-    prizeLabel: winner?.label ?? null,
-    offerId: prizeOffer ? winner!.offerId : null,
+    prizeLabel: winningOfferRow ? winner.label : winner?.offerId ? 'Better luck next time' : winner?.label ?? null,
+    offerId: winningOfferRow ? winningOfferRow.id : null,
   });
 
   return ok({
     /** Index of the winning segment, so the wheel can stop on it. */
     index,
-    label: winner?.label ?? 'Better luck next time',
+    label: winningOfferRow
+      ? winner.label
+      : winner?.offerId
+        ? 'Better luck next time'
+        : (winner?.label ?? 'Better luck next time'),
     offer: prizeOffer,
     nextSpinHours: config.spin.cooldownHours,
   });
@@ -130,7 +185,9 @@ export const GET = handler(async () => {
   const deviceId = jar.get(DEVICE_COOKIE)?.value ?? null;
   const guest = await getGuest(r.id);
 
-  if (!config.spin.enabled) return ok({ enabled: false, canSpin: false, prizes: [] });
+  if (!config.spin.enabled || config.spin.prizes.length < 2) {
+    return ok({ enabled: false, canSpin: false, prizes: [] });
+  }
 
   const since = new Date(Date.now() - config.spin.cooldownHours * 3600 * 1000);
   const last =
@@ -148,6 +205,15 @@ export const GET = handler(async () => {
         })
       : null;
 
+  let lastPrize: ReturnType<typeof serializePrizeOffer> | null = null;
+  if (last?.offerId) {
+    const row = await db.query.offers.findFirst({
+      where: and(eq(offers.restaurantId, r.id), eq(offers.id, last.offerId)),
+    });
+    const okOffer = await eligiblePrizeOffer(row, guest);
+    if (okOffer) lastPrize = serializePrizeOffer(okOffer, r.currency);
+  }
+
   return ok({
     enabled: true,
     canSpin: !last,
@@ -157,6 +223,7 @@ export const GET = handler(async () => {
           last.createdAt.getTime() + config.spin.cooldownHours * 3600 * 1000,
         ).toISOString()
       : null,
+    lastPrize,
     prizes: config.spin.prizes.map((p) => ({ label: p.label })),
   });
 });

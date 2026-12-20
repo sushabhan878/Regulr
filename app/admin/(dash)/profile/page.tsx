@@ -1,10 +1,11 @@
+import { redirect } from 'next/navigation';
 import { BillingCard } from '@/components/admin/billing-card';
 import { AccountCard } from '@/components/admin/account-card';
 import { DomainsCard } from '@/components/admin/domains-card';
 import { PageTitle } from '@/components/admin/page-title';
 import { ProfileForm } from '@/components/admin/profile-form';
 import { WebsiteCard } from '@/components/admin/website-card';
-import { adminPageContext, canEdit } from '@/lib/auth';
+import { adminPageContext, canEdit, isOwner } from '@/lib/auth';
 import { hasDesign } from '@/lib/data/site';
 import { siteUrls } from '@/lib/data/urls';
 
@@ -12,6 +13,8 @@ export const dynamic = 'force-dynamic';
 
 export default async function ProfileAdminPage() {
   const { restaurant, session } = await adminPageContext();
+  if (session.role === 'staff') redirect('/admin/orders');
+  if (!isOwner(session)) redirect('/admin');
   const editable = canEdit(session);
   const urls = editable ? await siteUrls({ restaurantId: restaurant.id, slug: restaurant.slug }) : null;
   return (

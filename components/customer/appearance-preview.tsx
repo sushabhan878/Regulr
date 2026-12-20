@@ -36,6 +36,8 @@ export function useAppearancePreview(): AppearancePreview | null {
 function applyToDocument(p: AppearancePreview) {
   const root = document.documentElement;
   root.dataset.theme = p.theme;
+  // Let the previewed theme show its own light/dark polarity unless toggled.
+  delete root.dataset.mode;
   root.style.removeProperty('--c-accent');
   root.style.removeProperty('--c-accent-fg');
   for (const [name, value] of Object.entries(accentOverride(p.accentColor))) {
