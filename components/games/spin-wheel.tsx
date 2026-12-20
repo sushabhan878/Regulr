@@ -619,8 +619,8 @@ export default function SpinWheel({ onClose }: { onClose: () => void }) {
         )}
       </div>
 
-      {/* Full-screen centered mystery gift modal rendered in document.body so it
-          never clips or overflows beyond the mobile viewport. */}
+      {/* Compact centered result modal rendered in document.body so it stays
+          strictly inside the mobile viewport with generous side margins. */}
       {mounted &&
         result &&
         createPortal(
@@ -628,37 +628,28 @@ export default function SpinWheel({ onClose }: { onClose: () => void }) {
             role="dialog"
             aria-modal="true"
             aria-label={result.offer ? 'Surprise gift unlocked' : 'Spin result'}
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-md animate-fade-in"
+            className="fixed inset-0 z-[100] box-border flex w-full items-center justify-center overflow-hidden bg-black/65 px-6 py-6 backdrop-blur-sm"
             onClick={() => setResult(null)}
           >
             <div
-              className="relative max-h-[calc(100dvh-2rem)] w-full max-w-[340px] overflow-y-auto rounded-3xl border border-white/15 bg-surface p-6 text-center shadow-2xl animate-pop"
+              className="relative box-border max-h-[calc(100dvh-3rem)] w-full max-w-[280px] overflow-x-hidden overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-center shadow-2xl animate-pop"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Decorative top glow */}
+              {/* Soft top accent wash */}
               <div
                 aria-hidden="true"
-                className={`pointer-events-none absolute inset-x-0 top-0 h-32 ${
+                className={`pointer-events-none absolute inset-x-0 top-0 h-24 ${
                   result.offer
-                    ? 'bg-gradient-to-b from-accent/30 via-accent/10 to-transparent'
+                    ? 'bg-gradient-to-b from-accent/25 via-accent/10 to-transparent'
                     : 'bg-gradient-to-b from-surface-2 to-transparent'
                 }`}
               />
 
-              {/* Subtle floating sparkles for wins */}
-              {result.offer && (
-                <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-4 flex justify-around text-lg opacity-80">
-                  <span className="animate-bounce" style={{ animationDelay: '0ms' }}>✨</span>
-                  <span className="animate-bounce" style={{ animationDelay: '150ms' }}>🎉</span>
-                  <span className="animate-bounce" style={{ animationDelay: '300ms' }}>✨</span>
-                </div>
-              )}
-
-              <div className="relative pt-2">
+              <div className="relative">
                 <div
-                  className={`mx-auto flex h-20 w-20 items-center justify-center rounded-3xl text-5xl shadow-lg ${
+                  className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl text-3xl shadow-md ${
                     result.offer
-                      ? 'bg-accent/15 ring-4 ring-accent/25'
+                      ? 'bg-accent/15 ring-4 ring-accent/20'
                       : 'bg-surface-2'
                   }`}
                   aria-hidden="true"
@@ -667,14 +658,14 @@ export default function SpinWheel({ onClose }: { onClose: () => void }) {
                 </div>
 
                 <p
-                  className={`mt-4 text-[11.5px] font-bold uppercase tracking-[0.16em] ${
+                  className={`mt-3.5 text-[10.5px] font-bold uppercase tracking-[0.14em] ${
                     result.offer ? 'text-accent' : 'text-muted'
                   }`}
                 >
                   {result.offer ? 'Surprise Gift Unlocked!' : 'Not this time'}
                 </p>
 
-                <h2 className="mt-1.5 text-[24px] font-extrabold leading-tight text-fg">
+                <h2 className="mt-1 break-words text-[19px] font-extrabold leading-snug text-fg">
                   {result.label}
                 </h2>
 
@@ -684,33 +675,33 @@ export default function SpinWheel({ onClose }: { onClose: () => void }) {
                       <button
                         type="button"
                         onClick={() => copyCode(result.offer!.code!)}
-                        className="mt-3.5 inline-flex items-center gap-2 rounded-pill border border-accent/35 bg-accent-soft px-4 py-1.5 font-mono text-[13px] font-bold tracking-wider text-accent transition active:scale-95"
+                        className="mt-3 inline-flex max-w-full items-center gap-1.5 rounded-pill border border-accent/35 bg-accent-soft px-3.5 py-1 font-mono text-[12px] font-bold tracking-wider text-accent transition active:scale-95"
                         title="Copy coupon code"
                       >
-                        <Icon name="tag" size={13} />
-                        {result.offer.code}
-                        <Icon name={copied ? 'check' : 'copy'} size={13} />
+                        <Icon name="tag" size={12} className="shrink-0" />
+                        <span className="truncate">{result.offer.code}</span>
+                        <Icon name={copied ? 'check' : 'copy'} size={12} className="shrink-0" />
                       </button>
                     )}
 
                     {formatTerms(result.offer).length > 0 && (
-                      <p className="mt-3 rounded-control bg-surface-2 px-3 py-2 text-[12px] leading-relaxed text-muted">
+                      <p className="mt-2.5 break-words rounded-control bg-surface-2 px-2.5 py-1.5 text-[11.5px] leading-relaxed text-muted">
                         {formatTerms(result.offer).join(' · ')}
                       </p>
                     )}
 
-                    <p className="mt-2.5 text-[12.5px] leading-relaxed text-muted">
-                      Saved to your <strong className="font-semibold text-fg">Offers</strong> tab. Apply it whenever you checkout.
+                    <p className="mt-2 text-[12px] leading-relaxed text-muted">
+                      Saved in your <strong className="font-semibold text-fg">Offers</strong> tab.
                     </p>
 
-                    <div className="mt-5 flex flex-col gap-2">
-                      <Button size="lg" className="w-full rounded-pill" onClick={viewOffers}>
-                        <Icon name="gift" size={17} /> View in Offers
+                    <div className="mt-4 flex flex-col gap-1.5">
+                      <Button size="md" className="w-full rounded-pill" onClick={viewOffers}>
+                        <Icon name="gift" size={15} /> View in Offers
                       </Button>
                       <button
                         type="button"
                         onClick={() => setResult(null)}
-                        className="rounded-pill py-2 text-[13.5px] font-medium text-muted transition hover:text-fg"
+                        className="rounded-pill py-1.5 text-[13px] font-medium text-muted transition hover:text-fg"
                       >
                         Close
                       </button>
@@ -718,13 +709,13 @@ export default function SpinWheel({ onClose }: { onClose: () => void }) {
                   </>
                 ) : (
                   <>
-                    <p className="mt-2.5 text-[13.5px] leading-relaxed text-muted">
+                    <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
                       No offer this round. Come back in {result.nextSpinHours} hours for another spin!
                     </p>
                     <Button
-                      size="lg"
+                      size="md"
                       variant="secondary"
-                      className="mt-5 w-full rounded-pill"
+                      className="mt-4 w-full rounded-pill"
                       onClick={() => setResult(null)}
                     >
                       Close
