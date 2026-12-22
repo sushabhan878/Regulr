@@ -25,6 +25,7 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
     <OffersList
       currency={restaurant.currency}
       fromCheckout={params.from === 'checkout'}
+      lockedId={bill?.offerSnapshot?.id ?? bill?.offerId ?? null}
       lockedTitle={hasBillOffer(bill) ? bill?.offerSnapshot?.title ?? 'Existing offer' : null}
       hasGuest={!!guest}
       offers={offers.map((o) => ({

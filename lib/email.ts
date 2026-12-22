@@ -20,7 +20,7 @@ export type Email = {
   headers?: Record<string, string>;
 };
 
-export type SendResult = { ok: boolean; provider: string; detail?: string };
+export type SendResult = { ok: boolean; provider: string; detail?: string; providerId?: string };
 
 /** `Brand <no-reply@domain>`, unless EMAIL_FROM says otherwise. */
 export function fromAddress(): string {
@@ -51,7 +51,10 @@ async function resend(key: string, email: Email): Promise<SendResult> {
         ...(email.headers ? { headers: email.headers } : {}),
       }),
     });
-    if (res.ok) return { ok: true, provider: 'resend' };
+    if (res.ok) {
+      const data = await res.json().catch(() => null) as { id?: string } | null;
+      return { ok: true, provider: 'resend', providerId: data?.id };
+    }
     // Resend explains itself in the body (unverified domain, bad key, ...).
     // Provider responses may include recipient data. Keep only the status.
     const detail = `HTTP ${res.status}`;
@@ -80,3 +83,26 @@ function consoleProvider(email: Email): SendResult {
 /** True when emails only print to the log (development without a key). */
 export const emailIsConsoleOnly = () => process.env.NODE_ENV !== 'production' && !process.env.RESEND_API_KEY;
 export const emailConfigured = () => Boolean(process.env.RESEND_API_KEY) || emailIsConsoleOnly();
+
+// Resend's send API returns a resource ID, not the SMTP Message-ID.
+export async function getSentMessageId(providerId: string): Promise<string | null> {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return null;
+  try {
+    const response = await fetch('https://api.resend.com/emails/' + encodeURIComponent(providerId), {
+      headers: { authorization: `Bearer ${key}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!response.ok) {
+      console.warn('[bill] Resend message lookup failed', response.status);
+      return null;
+    }
+    const data = await response.json() as { message_id?: string };
+    const id = data.message_id?.trim().replace(/^<|>$/g, '');
+    if (id && /^[^<>@\s]+@[^<>@\s]+$/.test(id)) return `<${id}>`;
+  } catch {
+    console.warn('[bill] Could not retrieve the original Message-ID');
+  }
+  return null;
+}

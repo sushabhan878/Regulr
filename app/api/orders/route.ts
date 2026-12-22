@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { after } from 'next/server';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { db } from '@/db';
-import { diningTables, type Order, type Restaurant } from '@/db/schema';
+import { billThreads, diningTables, type Order, type Restaurant } from '@/db/schema';
 import { badRequest, fail, handler, notFound, ok, parseBody, tooMany, unauthorized } from '@/lib/api';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
 import { getDeviceId, getGuest, getTableByToken } from '@/lib/data/guest';
@@ -16,7 +16,7 @@ import {
 import { BillChanged, getActiveBill, createOrder, findCheckoutOrder, getOrderDetail, OfferUnavailable, OrderAmountTooLarge } from '@/lib/data/orders';
 import { siteUrls } from '@/lib/data/urls';
 import { billEmail } from '@/lib/bill-email';
-import { sendEmail } from '@/lib/email';
+import { getSentMessageId, sendEmail } from '@/lib/email';
 import { maskEmail } from '@/lib/utils';
 import { getRestaurant } from '@/lib/data/restaurant';
 import { INELIGIBLE_MESSAGES, hasBillOffer, checkEligibility } from '@/lib/offers';
@@ -153,6 +153,7 @@ export const POST = handler(async (req: Request) => {
   let result;
   try {
     result = await createOrder({
+      restaurantName: r.name,
       restaurantId: r.id,
       customerId: guest.id,
       checkout,
@@ -242,11 +243,18 @@ async function sendBill(
   addedItems?: { name: string; price: number; quantity: number; note: string | null }[],
 ) {
   try {
-    const detail = await getOrderDetail(r.id, orderId);
-    if (!detail) return;
+    const [detail, thread] = await Promise.all([
+      getOrderDetail(r.id, orderId),
+      db.query.billThreads.findFirst({ where: eq(billThreads.orderId, orderId) }),
+    ]);
+    if (!detail || !thread || thread.recipient !== to) return;
+    if (updated && thread.providerId && !thread.messageId) {
+      thread.messageId = await getSentMessageId(thread.providerId);
+    }
     const urls = await siteUrls({ restaurantId: r.id, slug: r.slug }).catch(() => null);
     const result = await sendEmail(
       billEmail({
+        thread,
         to,
         guestName,
         restaurant: {
@@ -280,6 +288,15 @@ async function sendBill(
         orderUrl: urls ? `${urls.menu.replace(/\/$/, '')}/order/${orderId}` : null,
       }),
     );
+    // The first successful delivery anchors all later updates. Never
+    // replace its provider ID with one from a subsequent reply.
+    if (result.ok && result.providerId && !thread.providerId) {
+      await db.update(billThreads).set({ providerId: result.providerId })
+        .where(and(eq(billThreads.orderId, orderId), isNull(billThreads.providerId)));
+    } else if (thread.messageId) {
+      await db.update(billThreads).set({ messageId: thread.messageId })
+        .where(and(eq(billThreads.orderId, orderId), isNull(billThreads.messageId)));
+    }
     if (!result.ok) console.error(`[bill] not sent for order ${orderId}: ${result.detail ?? 'unknown'}`);
   } catch (err) {
     console.error(`[bill] failed for order ${orderId}`, err);

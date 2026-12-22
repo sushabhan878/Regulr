@@ -1,16 +1,35 @@
 import { cookies } from 'next/headers';
-import { and, desc, eq, gte } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull, or } from 'drizzle-orm';
 import { db } from '@/db';
 import { gamePlays, offers, type Offer } from '@/db/schema';
 import { handler, notFound, ok, tooMany } from '@/lib/api';
 import { getGuest } from '@/lib/data/guest';
-import { redemptionCount } from '@/lib/data/offers';
+import { prizeWinCount, redemptionCount } from '@/lib/data/offers';
 import { checkEligibility } from '@/lib/offers';
 import { rateLimit } from '@/lib/rate-limit';
 import { gamesConfig, getRestaurant } from '@/lib/data/restaurant';
 import { DEVICE_COOKIE } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
+
+/** Include spins made before verification without inheriting a different account's spin. */
+async function recentSpin(
+  restaurantId: string, customerId: string | null, deviceId: string | null, hours: number,
+) {
+  if (!customerId && !deviceId) return null;
+  return db.query.gamePlays.findFirst({
+    where: and(
+      eq(gamePlays.restaurantId, restaurantId),
+      eq(gamePlays.game, 'spin'),
+      gte(gamePlays.createdAt, new Date(Date.now() - hours * 3600_000)),
+      or(
+        customerId ? eq(gamePlays.customerId, customerId) : undefined,
+        deviceId ? and(isNull(gamePlays.customerId), eq(gamePlays.deviceId, deviceId)) : undefined,
+      ),
+    ),
+    orderBy: desc(gamePlays.createdAt),
+  });
+}
 
 /** Weighted pick. Weight 0 means "never". */
 function pick<T extends { weight: number }>(prizes: T[]): T | null {
@@ -78,19 +97,7 @@ export const POST = handler(async () => {
 
   /* ----------------------------- cooldown ------------------------------- */
 
-  const since = new Date(Date.now() - config.spin.cooldownHours * 3600 * 1000);
-  const last = await db.query.gamePlays.findFirst({
-    where: and(
-      eq(gamePlays.restaurantId, r.id),
-      eq(gamePlays.game, 'spin'),
-      gte(gamePlays.createdAt, since),
-      guest
-        ? eq(gamePlays.customerId, guest.id)
-        : eq(gamePlays.deviceId, deviceId!),
-    ),
-    orderBy: desc(gamePlays.createdAt),
-  });
-
+  const last = await recentSpin(r.id, guest?.id ?? null, deviceId, config.spin.cooldownHours);
   if (last) {
     const readyAt = new Date(
       last.createdAt.getTime() + config.spin.cooldownHours * 3600 * 1000,
@@ -189,29 +196,19 @@ export const GET = handler(async () => {
     return ok({ enabled: false, canSpin: false, prizes: [] });
   }
 
-  const since = new Date(Date.now() - config.spin.cooldownHours * 3600 * 1000);
-  const last =
-    deviceId || guest
-      ? await db.query.gamePlays.findFirst({
-          where: and(
-            eq(gamePlays.restaurantId, r.id),
-            eq(gamePlays.game, 'spin'),
-            gte(gamePlays.createdAt, since),
-            guest
-              ? eq(gamePlays.customerId, guest.id)
-              : eq(gamePlays.deviceId, deviceId!),
-          ),
-          orderBy: desc(gamePlays.createdAt),
-        })
-      : null;
-
+  const last = await recentSpin(r.id, guest?.id ?? null, deviceId, config.spin.cooldownHours);
   let lastPrize: ReturnType<typeof serializePrizeOffer> | null = null;
   if (last?.offerId) {
-    const row = await db.query.offers.findFirst({
-      where: and(eq(offers.restaurantId, r.id), eq(offers.id, last.offerId)),
-    });
-    const okOffer = await eligiblePrizeOffer(row, guest);
-    if (okOffer) lastPrize = serializePrizeOffer(okOffer, r.currency);
+    const [row, wins, used] = await Promise.all([
+      db.query.offers.findFirst({
+        where: and(eq(offers.restaurantId, r.id), eq(offers.id, last.offerId)),
+      }),
+      prizeWinCount(r.id, last.offerId, guest?.id ?? null, deviceId),
+      guest ? redemptionCount(last.offerId, guest.id) : 0,
+    ]);
+    if (row && wins > used && checkEligibility({ offer: row, customer: guest, redemptions: used }).eligible) {
+      lastPrize = serializePrizeOffer(row, r.currency);
+    }
   }
 
   return ok({
@@ -223,6 +220,7 @@ export const GET = handler(async () => {
           last.createdAt.getTime() + config.spin.cooldownHours * 3600 * 1000,
         ).toISOString()
       : null,
+    lastOfferId: last?.offerId ?? null,
     lastPrize,
     prizes: config.spin.prizes.map((p) => ({ label: p.label })),
   });

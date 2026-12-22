@@ -2,6 +2,7 @@
 import { and, desc, eq, gte, inArray, ne, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
+  billThreads,
   counters,
   customers,
   diningTables,
@@ -16,6 +17,7 @@ import {
 } from '@/db/schema';
 import { quoteOrder, type QuoteLine } from '@/lib/offers';
 import { combinedPrice, hasBillOffer, snapshotOffer } from '@/lib/offers';
+import { billSubject } from '@/lib/bill-email';
 import { localDayKey } from '@/lib/time';
 
 const ACTIVE_BILL_WINDOW_MS = 3 * 60 * 60 * 1000; // 3 hours
@@ -61,6 +63,7 @@ export function getActiveBill(restaurantId: string, customerId: string) {
 }
 
 export type CreateOrderInput = {
+  restaurantName: string;
   expectedBillId?: string | null;
   expectedTotal?: number;
   restaurantId: string;
@@ -133,6 +136,25 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
   }
 
   return db.transaction(async (tx) => {
+    // The first recipient and subject belong to the bill, even if the guest
+    // profile or restaurant name changes between rounds.
+    async function billRecipient(order: Order, address: string | null, updated: boolean) {
+      if (updated) {
+        const existing = await tx.query.billThreads.findFirst({
+          where: eq(billThreads.orderId, order.id),
+        });
+        if (existing) return existing.recipient;
+      }
+      if (address) {
+        await tx.insert(billThreads).values({
+          orderId: order.id,
+          recipient: address,
+          subject: billSubject(input.restaurantName, order.orderNumber),
+        });
+      }
+      return address;
+    }
+
     // Serialize retries for this customer before claiming an offer or writing an order.
     await tx.select({ id: customers.id }).from(customers)
       .where(and(eq(customers.id, input.customerId), eq(customers.restaurantId, input.restaurantId)))
@@ -234,7 +256,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
         order: updatedOrder,
         replayed: false,
         updated: true,
-        billEmail: customer.email ?? input.billEmail,
+        billEmail: await billRecipient(updatedOrder, customer.email ?? input.billEmail, true),
       };
     }
 
@@ -302,7 +324,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
       });
     }
 
-    return { order, replayed: false, updated: false, billEmail: customer.email ?? input.billEmail };
+    return { order, replayed: false, updated: false, billEmail: await billRecipient(order, customer.email ?? input.billEmail, false) };
   });
 }
 

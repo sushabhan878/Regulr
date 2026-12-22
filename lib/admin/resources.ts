@@ -17,6 +17,7 @@ import {
   offers,
   orderItems,
   orders,
+  billThreads,
   otpRequests,
 } from '@/db/schema';
 import { TAGS, type CacheTag } from '@/lib/cache';
@@ -379,6 +380,7 @@ const customersResource: ResourceDef = {
     await tx.update(orderItems).set({ note: null }).where(and(
       eq(orderItems.restaurantId, restaurantId), inArray(orderItems.orderId, customerOrders),
     ));
+    await tx.delete(billThreads).where(inArray(billThreads.orderId, customerOrders));
     await tx.update(orders).set({ note: null, checkoutKey: null, checkoutFingerprint: null }).where(belongsToOrder);
     await tx.delete(otpRequests).where(and(eq(otpRequests.restaurantId, restaurantId), eq(otpRequests.mobile, customer.mobile)));
     const [removed] = await tx.delete(customers).where(belongsToCustomer).returning({ id: customers.id });

@@ -1,5 +1,6 @@
 'use client';
 
+import { SpinNotice } from './spin-notice';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -400,6 +401,10 @@ export function CheckoutFlow({
           {offer && quote && !quote.locked && <button disabled={busy} onClick={() => setOffer(null)} className="text-muted underline">Remove offer</button>}
         </div>
       </section>
+
+      <div className="mx-4">
+        <SpinNotice key={knownGuest?.mobile ?? 'guest'} appliedId={quote?.offerId} locked={quote?.locked} />
+      </div>
 
       {/* Who is ordering */}
       {mode === 'known' && knownGuest && (

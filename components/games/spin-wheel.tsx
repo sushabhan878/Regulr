@@ -423,7 +423,7 @@ export default function SpinWheel({ onClose }: { onClose: () => void }) {
               ? 'Spinning the wheel'
               : status?.canSpin
                 ? 'Tap the wheel to spin'
-                : 'Already spun today'
+                : 'Spin already used'
           }
           className={`relative w-full rounded-full p-2 transition-transform duration-150 focus:outline-none focus-visible:ring-4 focus-visible:ring-accent/40 ${
             status?.canSpin && !spinning

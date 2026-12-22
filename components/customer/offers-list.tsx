@@ -1,5 +1,6 @@
 'use client';
 
+import { SpinNotice } from './spin-notice';
 import { useRouter } from 'next/navigation';
 import { formatMoney } from '@/lib/money';
 import { cdnImage, IMG } from '@/lib/images';
@@ -15,13 +16,14 @@ import { useCart } from './cart-provider';
 export function OffersList({
   offers,
   currency,
-  hasGuest, fromCheckout, lockedTitle,
+  hasGuest, fromCheckout, lockedTitle, lockedId,
 }: {
   offers: PublicOffer[];
   currency: string;
   hasGuest: boolean;
   fromCheckout: boolean;
   lockedTitle: string | null;
+  lockedId: string | null;
 }) {
   const router = useRouter();
   const { setOffer, count } = useCart();
@@ -30,6 +32,7 @@ export function OffersList({
   const notice = (
     <>
       {fromCheckout && <button className="text-sm font-bold text-accent" onClick={() => router.push('/checkout')}>← Back to checkout</button>}
+      <SpinNotice appliedId={lockedId} locked={!!lockedTitle} />
       {lockedTitle && <p className="rounded-control bg-accent-soft p-3 text-sm font-semibold">{lockedTitle} is already applied. Only one offer is allowed per bill.</p>}
     </>
   );

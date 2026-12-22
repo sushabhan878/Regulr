@@ -32,11 +32,16 @@ export type BillInput = {
   };
   /** When true, threads the updated combined bill into the original bill email. */
   updated?: boolean;
+  thread?: { subject: string; messageId: string | null };
   /** The items added in this latest round (shown separately when updated=true). */
   addedItems?: { name: string; price: number; quantity: number; note: string | null }[];
   /** Absolute link to the live order page, when the host is known. */
   orderUrl: string | null;
 };
+
+export function billSubject(restaurant: string, number: string) {
+  return `Your bill from ${restaurant} · #${number}`;
+}
 
 export function billEmail(input: BillInput): Email {
   const { restaurant: r, order: o } = input;
@@ -53,16 +58,18 @@ export function billEmail(input: BillInput): Email {
   const taxLabel = r.taxPercent > 0 ? `Taxes (${r.taxPercent}%)` : 'Taxes';
   const discountLabel = o.offerTitle ? `Offer: ${o.offerTitle}` : 'Discount';
 
-  const subjectBase = `Your bill from ${r.name} · #${o.orderNumber}`;
+  const subjectBase = input.thread?.subject ?? billSubject(r.name, o.orderNumber);
   const subject = input.updated ? `Re: ${subjectBase}` : subjectBase;
-  const messageId = o.id
-    ? `<bill-${o.id}@${platformDomain() ?? 'regulr.local'}>`
-    : null;
-  const headers: Record<string, string> | undefined = messageId
-    ? input.updated
-      ? { 'In-Reply-To': messageId, References: messageId }
-      : { 'Message-ID': messageId }
-    : undefined;
+  // Keep a shared reference even if the provider rewrites Message-ID and
+  // its retrieval API is unavailable. Each delivery gets its own Message-ID.
+  const anchor = o.id ? `<bill-${o.id}@${platformDomain() ?? 'regulr.local'}>` : null;
+  const root = input.thread?.messageId ?? anchor;
+  const headers: Record<string, string> = {};
+  if (anchor) headers.References = anchor;
+  if (input.updated && root) {
+    headers['In-Reply-To'] = root;
+    headers.References = anchor && anchor !== root ? `${anchor} ${root}` : root;
+  }
   const intro = input.updated
     ? `We added your new items to your existing bill at ${r.name}. Here is your updated total.`
     : `Thanks for ordering at ${r.name}. Here is your bill.`;
@@ -181,5 +188,5 @@ ${footer ? `<tr><td style="padding:16px 28px;background:#f9fafb;font-size:12px;l
 </td></tr></table>
 </body></html>`;
 
-  return { to: input.to, subject, text, html, ...(headers ? { headers } : {}) };
+  return { to: input.to, subject, text, html, headers };
 }

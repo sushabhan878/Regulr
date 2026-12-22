@@ -432,6 +432,15 @@ export const orders = pgTable(
   ],
 );
 
+// Keep mail routing details out of order objects returned to guest screens.
+export const billThreads = pgTable('bill_threads', {
+  orderId: uuid('order_id').primaryKey().references(() => orders.id, { onDelete: 'cascade' }),
+  recipient: text('recipient').notNull(),
+  subject: text('subject').notNull(),
+  providerId: text('provider_id'),
+  messageId: text('message_id'),
+});
+
 export const orderItems = pgTable(
   'order_items',
   {
