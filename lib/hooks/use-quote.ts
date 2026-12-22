@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { CartLine, SelectedOffer } from '@/components/customer/cart-provider';
 
 export type Quote = {
+  locked: boolean;
+  billId: string | null;
+  previousSubtotal: number;
   currency: string;
   taxPercent: number;
   subtotal: number;
@@ -43,6 +46,7 @@ export function offMenu(quote: Quote | null, lines: CartLine[]): string[] {
 export function useQuote(lines: CartLine[], offer: SelectedOffer | null) {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [loading, setLoading] = useState(false);
+  const [revision, setRevision] = useState(0);
   const seq = useRef(0);
 
   const signature = JSON.stringify([
@@ -80,7 +84,7 @@ export function useQuote(lines: CartLine[], offer: SelectedOffer | null) {
         const data = (await res.json()) as Quote;
         if (mine === seq.current && res.ok) setQuote(data);
       } catch {
-        /* Order placement checks pricing again if the quote could not load. */
+        /* Checkout offers a retry when pricing fails. */
       } finally {
         if (mine === seq.current) setLoading(false);
       }
@@ -91,7 +95,7 @@ export function useQuote(lines: CartLine[], offer: SelectedOffer | null) {
       controller.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature]);
+  }, [signature, revision]);
 
-  return { quote, loading };
+  return { quote, loading, refresh: () => setRevision(n => n + 1) };
 }

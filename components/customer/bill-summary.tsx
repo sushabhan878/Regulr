@@ -26,11 +26,12 @@ export function BillSummary({
       aria-label="Bill"
     >
       <h2 className="mb-2 flex items-center gap-2 text-[15px] font-bold">
-        Bill summary
+        {quote?.billId ? 'Full bill including additions' : 'Bill summary'}
         {loading && <Spinner className="h-3.5 w-3.5" />}
       </h2>
 
-      <Row label="Item total" value={formatMoney(subtotal, currency)} />
+      {!!quote?.billId && <p className="mb-1 text-xs text-muted">Includes {formatMoney(quote.previousSubtotal, currency)} in earlier items before discounts and tax.</p>}
+      <Row label={quote?.billId ? 'All items' : 'Item total'} value={formatMoney(subtotal, currency)} />
 
       {discount > 0 && (
         <Row

@@ -53,8 +53,8 @@ export function CheckoutFlow({
 }) {
   const router = useRouter();
   const { toast } = useToast();
-  const { lines, subtotal, count, offer, orderNote, clear, ready } = useCart();
-  const { quote, loading } = useQuote(lines, offer);
+  const { lines, count, offer, setOffer, orderNote, clear, ready } = useCart();
+  const { quote, loading, refresh } = useQuote(lines, offer);
   const blocked = offMenu(quote, lines);
 
   const [knownGuest, setKnownGuest] = useState(guest?.verified ? guest : null);
@@ -100,7 +100,7 @@ export function CheckoutFlow({
     );
   }
 
-  const total = quote?.total ?? subtotal;
+  const totalLabel = quote ? formatMoney(quote.total, currency) : '—';
   // A guest verified before emails were collected has none on file yet.
   const knownNeedsEmail = mode === 'known' && !knownGuest?.email;
 
@@ -108,6 +108,11 @@ export function CheckoutFlow({
 
   async function placeOrder(billEmail?: string) {
     if (orderInFlight.current) return;
+    if (!quote || loading || blocked.length || quote.offerMessage) {
+      setBusy(false);
+      refresh();
+      return;
+    }
     orderInFlight.current = true;
     setBusy(true);
     setErrors({});
@@ -118,8 +123,10 @@ export function CheckoutFlow({
           quantity: l.quantity,
           note: l.note || undefined,
         })),
-        offerId: offer?.id ?? null,
-        offerCode: offer?.code ?? null,
+        offerId: quote.locked ? null : quote.offerId,
+        offerCode: null,
+        expectedBillId: quote.billId,
+        expectedTotal: quote.total,
         note: orderNote || null,
         email: billEmail ?? null,
       });
@@ -145,6 +152,7 @@ export function CheckoutFlow({
       });
       const data = await res.json();
       if (!res.ok) {
+        refresh();
         setErrors({ form: data.message ?? 'Could not place the order' });
         toast(data.message ?? 'Could not place the order', 'error');
         return;
@@ -292,16 +300,16 @@ export function CheckoutFlow({
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-semibold">
-              {count} item{count === 1 ? '' : 's'}
+              {quote?.billId ? 'Adding ' : ''}{count} item{count === 1 ? '' : 's'}
               {tableLabel ? ` · ${tableLabel}` : ''}
             </span>
             <span className="block text-[13px] text-muted">
-              {showItems ? 'Hide items' : 'View items'}
+              {quote?.billId && 'Full bill · '}{showItems ? 'Hide items' : 'View items'}
             </span>
           </span>
           <span className="text-right">
             <span className="block text-[16px] font-bold tabular-nums">
-              {formatMoney(total, currency)}
+              {totalLabel}
             </span>
             {loading && <span className="block text-[11px] text-muted">updating…</span>}
           </span>
@@ -360,6 +368,37 @@ export function CheckoutFlow({
             </Link>
           </div>
         )}
+      </section>
+
+      <section aria-live="polite" className="card mx-4 mt-4 space-y-2 p-4 text-sm">
+        {quote?.billId && (
+          <p className="text-muted">Full bill includes {formatMoney(quote.previousSubtotal, currency)} in earlier items before discounts and tax.</p>
+        )}
+        {!quote ? (
+          loading ? 'Checking your bill…' : (
+            <button onClick={refresh} className="font-semibold text-accent">Couldn’t load your bill. Retry</button>
+          )
+        ) : quote.offerTitle ? (
+          <>
+            <div className="flex items-center gap-2 font-bold text-success">
+              <Icon name="tag" size={16} /> {quote.offerTitle} applied
+            </div>
+            <p>You save {formatMoney(quote.discount, currency)} on this bill.
+              {quote.freeItemName && ` Free item · ${quote.freeItemName}`}
+            </p>
+            {quote.locked && <p className="text-muted">Your original offer applies to the full bill. Fixed discounts and free items apply once.</p>}
+          </>
+        ) : (
+          <p className={quote.offerMessage ? 'text-danger' : 'text-muted'}>
+            {quote.offerMessage || 'One offer can be applied per bill.'}
+          </p>
+        )}
+        <div className="flex items-center justify-between border-t border-border pt-2">
+          <Link href="/offers?from=checkout" prefetch={false} className="flex items-center gap-1 py-1 font-semibold text-accent">
+            View all offers <Icon name="arrow-right" size={14} />
+          </Link>
+          {offer && quote && !quote.locked && <button disabled={busy} onClick={() => setOffer(null)} className="text-muted underline">Remove offer</button>}
+        </div>
       </section>
 
       {/* Who is ordering */}
@@ -631,15 +670,15 @@ export function CheckoutFlow({
             size="lg"
             loading={busy}
             onClick={onPrimary}
-            disabled={blocked.length > 0}
+            disabled={blocked.length > 0 || loading || !quote || (mode === 'known' && !!quote.offerMessage)}
             className="justify-between rounded-pill px-6"
           >
             <span>
               {mode === 'otp'
                 ? 'Verify & place order'
-                : 'Place order'}
+                : quote?.billId ? 'Add to order' : 'Place order'}
             </span>
-            <span className="tabular-nums">{formatMoney(total, currency)}</span>
+            <span className="tabular-nums">{totalLabel}</span>
           </Button>
           <p className="mt-2 text-center text-[11.5px] text-muted">
             No payment now · pay at the counter after your meal

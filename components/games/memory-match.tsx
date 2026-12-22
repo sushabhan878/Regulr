@@ -26,6 +26,7 @@ const shuffle = (): Card[] => {
 export default function MemoryMatch({ onClose }: { onClose: () => void }) {
   const [cards, setCards] = useState<Card[]>(shuffle);
   const [picked, setPicked] = useState<number[]>([]);
+  const [streak, setStreak] = useState(0);
   const [moves, setMoves] = useState(0);
   const [best, setBest] = useState(0);
   const [locked, setLocked] = useState(false);
@@ -65,6 +66,7 @@ export default function MemoryMatch({ onClose }: { onClose: () => void }) {
     setCards(shuffle());
     setPicked([]);
     setMoves(0);
+    setStreak(0);
     setLocked(false);
   }, []);
 
@@ -83,6 +85,7 @@ export default function MemoryMatch({ onClose }: { onClose: () => void }) {
       const [a, b] = nowPicked;
       setLocked(true);
       const match = next[a].face === next[b].face;
+      setStreak(n => match ? n + 1 : 0);
       resolving.current = setTimeout(
         () => {
           resolving.current = null;
@@ -116,6 +119,10 @@ export default function MemoryMatch({ onClose }: { onClose: () => void }) {
       }
       footer="Find all eight pairs in as few moves as you can."
     >
+      <div aria-live="polite" className="mb-3 flex w-full max-w-[340px] justify-between text-sm font-semibold">
+        <span>{cards.filter(c => c.done).length / 2} / 8 pairs</span>
+        <span className="text-accent">{streak > 1 ? `${streak} in a row!` : 'Match two dishes'}</span>
+      </div>
       <div className="grid w-full max-w-[340px] grid-cols-4 gap-2">
         {cards.map((card, i) => {
           const shown = card.flipped || card.done;
@@ -129,10 +136,10 @@ export default function MemoryMatch({ onClose }: { onClose: () => void }) {
                   ? card.done
                     ? 'bg-success/15 opacity-70'
                     : 'bg-accent-soft'
-                  : 'bg-surface-2 active:scale-95'
+                  : 'bg-accent-soft text-accent active:scale-95'
               }`}
             >
-              <span className={shown ? '' : 'opacity-0'}>{card.face}</span>
+              {shown ? <span className="guest-flip">{card.face}</span> : <span className="text-xl font-bold">?</span>}
             </button>
           );
         })}
@@ -140,7 +147,8 @@ export default function MemoryMatch({ onClose }: { onClose: () => void }) {
 
       {done && (
         <p className="mt-5 animate-pop text-center text-[15px] font-bold text-success">
-          Done in {moves} moves!
+          All pairs in {moves} moves!
+          <button onClick={restart} className="mx-auto mt-3 block rounded-pill bg-accent px-6 py-3 text-accent-fg">Play again</button>
         </p>
       )}
     </GameShell>

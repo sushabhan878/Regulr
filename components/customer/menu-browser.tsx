@@ -9,6 +9,10 @@ import { EmptyState } from '@/components/ui/empty';
 import { ItemCard } from './item-card';
 import { ItemSheet } from './item-sheet';
 
+function scrollBehavior() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+}
+
 type Diet = 'all' | 'veg' | 'nonveg';
 
 export function MenuBrowser({
@@ -75,7 +79,14 @@ export function MenuBrowser({
     const chip = chipsRef.current?.querySelector<HTMLElement>(
       `[data-chip="${activeCat}"]`,
     );
-    chip?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    const row = chipsRef.current;
+    if (row && chip) {
+      row.scrollBy({
+        left: chip.getBoundingClientRect().left - row.getBoundingClientRect().left
+          + (chip.offsetWidth - row.clientWidth) / 2,
+        behavior: scrollBehavior(),
+      });
+    }
   }, [activeCat]);
 
   const jumpTo = (id: string) => {
@@ -84,7 +95,7 @@ export function MenuBrowser({
     if (!el) return;
     const offset = (barRef.current?.offsetHeight ?? 110) + 8;
     const y = el.getBoundingClientRect().top + window.scrollY - offset;
-    window.scrollTo({ top: y, behavior: 'smooth' });
+    window.scrollTo({ top: y, behavior: scrollBehavior() });
   };
 
   /* -------------------------------- render ------------------------------- */
@@ -94,7 +105,7 @@ export function MenuBrowser({
       {/* Search + diet filter */}
       <div
         ref={barRef}
-        className="sticky top-0 z-20 mt-2 border-b border-border/60 bg-bg/90 backdrop-blur-xl"
+        className="sticky top-0 z-20 mt-2 border-b border-border/60 bg-bg shadow-sm"
       >
         <div className="flex items-center gap-2 px-4 pt-3">
           <div className="relative flex-1">
@@ -107,7 +118,7 @@ export function MenuBrowser({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search the menu"
               aria-label="Search the menu"
-              className="field rounded-pill border-transparent bg-surface py-2.5 pl-10 pr-9 shadow-card"
+              className="field rounded-pill border-border bg-surface py-2.5 pl-10 pr-9 shadow-card"
             />
             {searching && (
               <button
@@ -180,10 +191,10 @@ export function MenuBrowser({
             >
               <h2
                 id={`cat-${c.id}`}
-                className="mb-3 flex items-baseline gap-2 text-[20px] font-bold leading-tight"
+                className="mb-3 flex items-baseline gap-2 text-[23px] tracking-tight font-bold leading-tight"
               >
                 {c.name}
-                <span className="font-body text-[13px] font-medium text-muted">
+                <span className="rounded-pill bg-accent-soft px-2 py-1 text-xs font-semibold text-accent">
                   {c.items.length} item{c.items.length === 1 ? '' : 's'}
                 </span>
               </h2>

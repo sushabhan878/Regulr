@@ -248,3 +248,45 @@
 @media (prefers-reduced-motion: reduce) {
   .tpl-intro, .tpl-card { animation: none; }
 }
+
+/* Guest screens share the restaurant's theme and corner settings. */
+.guest-app {
+  background: radial-gradient(ellipse 100% 260px at top left, rgb(var(--c-accent) / .09), transparent);
+}
+.guest-dish, .guest-game {
+  box-shadow: 0 4px 16px rgb(0 0 0 / .045), inset 0 0 0 1px rgb(var(--c-border) / .52);
+}
+.guest-game {
+  background-image: radial-gradient(circle at 22px 16px, rgb(var(--c-accent) / .10), transparent 100px);
+}
+.guest-feature {
+  background-image: linear-gradient(115deg, rgb(var(--c-accent) / .18), transparent);
+}
+.guest-tab > span:first-child {
+  transition: transform .18s ease-out, background-color .18s ease;
+}
+.guest-tab:active > span:first-child { transform: scale(.88); }
+.guest-tab:has(.guest-progress) > span:first-child { background: rgb(var(--c-accent) / .14); }
+.guest-progress {
+  position: absolute;
+  top: 0;
+  width: 42%;
+  height: 3px;
+  border-radius: 4px;
+  background: rgb(var(--c-accent));
+  animation: guest-wait .7s ease-in-out infinite alternate;
+}
+@keyframes guest-wait { from { transform: scaleX(.35); opacity: .45; } }
+@keyframes guest-arrive { from { opacity: .4; transform: translateY(6px); } }
+@keyframes guest-turn { from { transform: perspective(280px) rotateY(85deg); } }
+@keyframes guest-point { from { transform: scale(1.18); } }
+@media (prefers-reduced-motion: no-preference) {
+  .guest-enter, .guest-app main > header { animation: guest-arrive .22s ease-out; }
+  .guest-flip { animation: guest-turn .18s ease-out; }
+  .guest-score { animation: guest-point .2s ease-out; }
+  .guest-game > span:first-child, .guest-dish img { transition: transform .22s ease-out; }
+  @media (hover: hover) {
+    .guest-game:hover > span:first-child { transform: translateY(-3px) rotate(-6deg); }
+    .guest-dish:hover img { transform: scale(1.025); }
+  }
+}

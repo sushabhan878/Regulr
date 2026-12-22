@@ -15,7 +15,7 @@ export function CustomerFrame({ children, currency }: {
           is set above it for the stack to inherit: clear of the bottom bars. */}
       <div className="contents" style={{ ['--toast-offset' as string]: '150px' }}>
       <ToastProvider>
-        <div className="mx-auto flex min-h-dvh max-w-app flex-col">
+        <div className="guest-app mx-auto flex min-h-dvh max-w-app flex-col">
           <main className="flex-1 pb-[calc(150px+env(safe-area-inset-bottom))]">
             {children}
           </main>

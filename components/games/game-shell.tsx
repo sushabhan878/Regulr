@@ -19,7 +19,7 @@ export function GameShell({
   footer?: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-[60dvh] flex-col">
+    <div className="guest-enter flex min-h-[60dvh] flex-col">
       <header className="flex items-center gap-2 border-b border-border px-3 py-2.5">
         <button
           onClick={onClose}
@@ -58,7 +58,7 @@ export function ScorePill({ label, value }: { label: string; value: React.ReactN
   return (
     <span className="flex flex-col items-center rounded-control bg-surface-2 px-2.5 py-1 leading-none">
       <span className="text-[9px] uppercase tracking-wide text-muted">{label}</span>
-      <span className="text-[14px] font-bold tabular-nums">{value}</span>
+      <span key={typeof value === 'number' ? value : undefined} className="guest-score text-[14px] font-bold tabular-nums">{value}</span>
     </span>
   );
 }
@@ -66,7 +66,11 @@ export function ScorePill({ label, value }: { label: string; value: React.ReactN
 /** Tiny best-score store, per game, in localStorage. */
 export function readBest(game: string): number {
   if (typeof window === 'undefined') return 0;
-  return Number(localStorage.getItem(`rm.best.${game}`) ?? 0);
+  try {
+    return Number(localStorage.getItem(`rm.best.${game}`) ?? 0);
+  } catch {
+    return 0;
+  }
 }
 
 export function writeBest(game: string, score: number): number {

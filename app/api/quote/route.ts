@@ -6,11 +6,12 @@ import {
   prizeWinCount,
   redemptionCount,
 } from '@/lib/data/offers';
+import { getActiveBill } from '@/lib/data/orders';
 import { getRestaurant } from '@/lib/data/restaurant';
 import {
   INELIGIBLE_MESSAGES,
   checkEligibility,
-  quoteOrder,
+  quoteOrder, combinedPrice, hasBillOffer,
 } from '@/lib/offers';
 import { quoteSchema } from '@/lib/validation';
 
@@ -63,7 +64,11 @@ export const POST = handler(async (req: Request) => {
   let offer = null;
   let freeItem = null;
 
-  if (data.offerId || data.offerCode) {
+  const guest = await getGuest(r.id);
+  const bill = guest ? await getActiveBill(r.id, guest.id) : null;
+  const locked = hasBillOffer(bill);
+
+  if (!locked && (data.offerId || data.offerCode)) {
     const found = await findOffer(r.id, {
       offerId: data.offerId,
       code: data.offerCode,
@@ -71,12 +76,11 @@ export const POST = handler(async (req: Request) => {
     if (!found) {
       offerMessage = 'That code is not valid.';
     } else {
-      const guest = await getGuest(r.id);
       const used = guest ? await redemptionCount(found.id, guest.id) : 0;
       const check = checkEligibility({
         offer: found,
         customer: guest,
-        subtotal: bare.subtotal,
+        subtotal: bare.subtotal + (bill?.subtotal ?? 0),
         redemptions: used,
       });
       const prizeOk = found.isPrize
@@ -109,15 +113,19 @@ export const POST = handler(async (req: Request) => {
 
   const quote = quoteOrder({ lines, offer, freeItem, taxPercent: r.taxPercent });
 
+  const totals = bill ? combinedPrice(bill, quote, offer, r.taxPercent) : quote;
   return ok({
     currency: r.currency,
     taxPercent: r.taxPercent,
-    subtotal: quote.subtotal,
-    discount: quote.discount,
-    tax: quote.tax,
-    total: quote.total,
-    offerId: quote.offerId,
-    offerTitle: quote.offerTitle,
+    billId: bill?.id ?? null,
+    previousSubtotal: bill?.subtotal ?? 0,
+    locked,
+    subtotal: totals.subtotal,
+    discount: totals.discount,
+    tax: totals.tax,
+    total: totals.total,
+    offerId: bill?.offerSnapshot?.id ?? bill?.offerId ?? quote.offerId,
+    offerTitle: locked ? bill?.offerSnapshot?.title ?? 'Existing offer' : quote.offerTitle,
     offerMessage,
     freeItemName: freeItem?.name ?? null,
     unavailable,

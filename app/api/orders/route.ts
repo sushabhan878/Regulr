@@ -13,13 +13,13 @@ import {
   prizeWinCount,
   redemptionCount,
 } from '@/lib/data/offers';
-import { createOrder, findCheckoutOrder, getOrderDetail, OfferUnavailable, OrderAmountTooLarge } from '@/lib/data/orders';
+import { BillChanged, getActiveBill, createOrder, findCheckoutOrder, getOrderDetail, OfferUnavailable, OrderAmountTooLarge } from '@/lib/data/orders';
 import { siteUrls } from '@/lib/data/urls';
 import { billEmail } from '@/lib/bill-email';
 import { sendEmail } from '@/lib/email';
 import { maskEmail } from '@/lib/utils';
 import { getRestaurant } from '@/lib/data/restaurant';
-import { INELIGIBLE_MESSAGES, checkEligibility } from '@/lib/offers';
+import { INELIGIBLE_MESSAGES, hasBillOffer, checkEligibility } from '@/lib/offers';
 import { TABLE_COOKIE } from '@/lib/session';
 import { createOrderSchema, uuid } from '@/lib/validation';
 
@@ -91,11 +91,16 @@ export const POST = handler(async (req: Request) => {
 
   /* ------------------------------- offer --------------------------------- */
 
-  const subtotal = lines.reduce((s, l) => s + l.item.price * l.quantity, 0);
+  const bill = await getActiveBill(r.id, guest.id);
+  if (data.expectedBillId !== undefined && data.expectedBillId !== (bill?.id ?? null)) {
+    return badRequest('Your bill changed. Review the updated total and try again.');
+  }
+  const subtotal = (bill?.subtotal ?? 0) + lines.reduce((s, l) => s + l.item.price * l.quantity, 0);
   let offer = null;
   let freeItem = null;
 
   if (data.offerId || data.offerCode) {
+    if (hasBillOffer(bill)) return badRequest('An offer is already applied to this bill.');
     const found = await findOffer(r.id, {
       offerId: data.offerId,
       code: data.offerCode,
@@ -151,6 +156,8 @@ export const POST = handler(async (req: Request) => {
       restaurantId: r.id,
       customerId: guest.id,
       checkout,
+      expectedBillId: data.expectedBillId === undefined ? bill?.id ?? null : data.expectedBillId,
+      expectedTotal: data.expectedTotal,
       tableId: table?.id ?? null,
       note: data.note ?? null,
       billEmail: data.email ?? null,
@@ -162,6 +169,7 @@ export const POST = handler(async (req: Request) => {
   } catch (e) {
     // Somebody else took the last redemption while this order was being
     // priced. Nothing was written; say so in the offer's own words.
+    if (e instanceof BillChanged) return badRequest('Your bill changed. Review the updated total and try again.');
     if (e instanceof OfferUnavailable) {
       return badRequest(INELIGIBLE_MESSAGES[e.reason]);
     }

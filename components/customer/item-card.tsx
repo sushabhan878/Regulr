@@ -45,7 +45,7 @@ export function ItemCard({
         })
       }
       aria-label={`Add ${item.name}`}
-      className="flex h-9 w-[92px] items-center justify-center gap-1 rounded-pill border border-accent/30 bg-surface text-[14px] font-bold text-accent shadow-card transition active:scale-95"
+      className="flex h-9 w-[92px] items-center justify-center gap-1 rounded-pill bg-accent text-[14px] font-bold text-accent-fg shadow-card transition active:scale-95"
     >
       ADD <Icon name="plus" size={14} strokeWidth={2.8} />
     </button>
@@ -63,7 +63,7 @@ export function ItemCard({
   return (
     <article
       className={cn(
-        'flex gap-3.5 rounded-card border border-border bg-surface p-3.5 shadow-card',
+        'guest-dish card flex gap-3.5 p-4',
         disabled && 'opacity-60',
       )}
     >
@@ -84,7 +84,7 @@ export function ItemCard({
           })}
         </div>
 
-        <h3 className="mt-2 text-[16px] font-semibold leading-snug">{item.name}</h3>
+        <h3 className="mt-2 text-[17px] tracking-tight font-bold leading-snug">{item.name}</h3>
         <p className="mt-1 text-[15px] font-bold tabular-nums">
           {formatMoney(item.price, currency)}
         </p>

@@ -32,7 +32,7 @@ export function AppHeaderView({
   return (
     <header className="relative">
       {showCover && coverUrl && (
-        <div className="relative h-28 w-full overflow-hidden">
+        <div className="relative h-36 w-full overflow-hidden">
           <img
             src={cdnImage(coverUrl, IMG.hero)}
             alt=""
@@ -47,7 +47,7 @@ export function AppHeaderView({
       <div
         className={
           showCover && coverUrl
-            ? 'relative -mt-8 px-4'
+            ? 'relative -mt-8 mx-4 rounded-card bg-surface p-3 shadow-card'
             : 'sticky top-0 z-30 border-b border-border bg-bg/90 px-4 py-3 backdrop-blur'
         }
       >
@@ -63,7 +63,7 @@ export function AppHeaderView({
           )}
 
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-[17px] font-bold leading-tight">{name}</h1>
+            <h1 className="truncate text-[21px] tracking-tight font-bold leading-tight">{name}</h1>
             <p className="truncate text-[12px] text-muted">{subtitle}</p>
           </div>
 

@@ -412,6 +412,9 @@ export const orders = pgTable(
     discount: integer('discount').notNull().default(0),
     tax: integer('tax').notNull().default(0),
     total: integer('total').notNull(),
+    offerSnapshot: jsonb('offer_snapshot').$type<{
+      id: string; title: string; type: OfferType; value: number;
+    }>(),
     offerId: uuid('offer_id').references(() => offers.id, {
       onDelete: 'set null',
     }),

@@ -89,6 +89,7 @@ export default function WordScramble({ onClose }: { onClose: () => void }) {
   const [index, setIndex] = useState(0);
   const [pool, setPool] = useState<Tile[]>([]);
   const [answer, setAnswer] = useState<Tile[]>([]);
+  const streak = useRef(0);
   const [score, setScore] = useState(0);
   const [solved, setSolved] = useState(0);
   const [skips, setSkips] = useState(MAX_SKIPS);
@@ -119,6 +120,7 @@ export default function WordScramble({ onClose }: { onClose: () => void }) {
     setDeck(d);
     setIndex(0);
     loadWord(0, d);
+    streak.current = 0;
     setScore(0);
     setSolved(0);
     setSkips(MAX_SKIPS);
@@ -170,13 +172,16 @@ export default function WordScramble({ onClose }: { onClose: () => void }) {
     if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
     if (guess === current.word) {
       setFeedback('right');
-      setScore((s) => s + 10 + current.word.length);
+      streak.current += 1;
+      const bonus = streak.current > 1 ? 5 : 0;
+      setScore((s) => s + 10 + current.word.length + bonus);
       setSolved((n) => n + 1);
       feedbackTimer.current = setTimeout(() => {
         setFeedback(null);
         next();
       }, 450);
     } else {
+      streak.current = 0;
       setFeedback('wrong');
       feedbackTimer.current = setTimeout(() => {
         setFeedback(null);
@@ -213,6 +218,7 @@ export default function WordScramble({ onClose }: { onClose: () => void }) {
 
   const skip = () => {
     if (phase !== 'playing' || skips === 0 || feedback) return;
+    streak.current = 0;
     setSkips((n) => n - 1);
     next();
   };
@@ -260,7 +266,7 @@ export default function WordScramble({ onClose }: { onClose: () => void }) {
             </p>
             <p className="mt-2 text-[18px] font-bold">60 seconds. How many dishes?</p>
             <p className="mx-auto mt-1.5 max-w-[280px] text-[13.5px] text-muted">
-              Each word solved scores 10 plus its length. A hint costs {HINT_COST}{' '}
+              Each word solved scores 10 plus its length. Consecutive solves earn 5 extra points each after the first. A hint costs {HINT_COST}{' '}
               points, and you get {MAX_SKIPS} skips.
             </p>
             <button
@@ -300,8 +306,10 @@ export default function WordScramble({ onClose }: { onClose: () => void }) {
               <p className="text-[12px] font-bold uppercase tracking-wide text-muted">
                 Word {feedback === 'right' ? solved : solved + 1} · {current.word.length} letters
               </p>
-              <p className="mt-1 h-10 text-[34px] leading-10" aria-hidden={!hinted}>
-                {hinted ? current.emoji : ''}
+              <p className="mt-1 h-10 text-[34px] leading-10" aria-live="polite">
+                {feedback === 'right' && streak.current > 1
+                  ? <span className="text-base font-bold text-success">{streak.current} in a row · +5 bonus</span>
+                  : hinted ? current.emoji : ''}
               </p>
             </div>
 

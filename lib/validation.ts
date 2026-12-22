@@ -56,6 +56,8 @@ export const cartLineSchema = z.object({
 });
 
 export const createOrderSchema = z.object({
+  expectedBillId: uuid.nullable().optional(),
+  expectedTotal: z.number().int().nonnegative().optional(),
   tableToken: z.string().trim().min(4).max(64).optional().nullable(),
   items: z.array(cartLineSchema).min(1, 'Your cart is empty').max(60),
   offerCode: z.string().trim().max(32).optional().nullable(),

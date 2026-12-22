@@ -13,6 +13,7 @@ import type {
   OfferAudience,
   OfferType,
 } from '@/db/schema';
+import type { Order as Bill } from '@/db/schema';
 import { formatMoney, taxOn } from './money';
 
 /* ------------------------------ audiences -------------------------------- */
@@ -236,3 +237,31 @@ export const AUDIENCE_LABELS: Record<Offer['audience'], string> = {
   birthday: 'Birthday week',
   win_back: `Not seen in ${WIN_BACK_DAYS}+ days`,
 };
+
+export function snapshotOffer({ id, title, type, value }: NonNullable<Bill['offerSnapshot']>) {
+  return { id, title, type, value };
+}
+
+type OpenBill = Pick<Bill, 'offerSnapshot' | 'offerId' | 'subtotal' | 'discount'>;
+
+export function hasBillOffer(bill?: OpenBill | null) {
+  return !!bill && !!(bill.offerSnapshot || bill.offerId || bill.discount > 0);
+}
+
+/** A flat award is capped once per bill. A free dish is already in the subtotal. */
+export function combinedPrice(
+  bill: OpenBill,
+  addition: { subtotal: number; discount: number },
+  selected: Bill['offerSnapshot'],
+  taxPercent: number,
+) {
+  const subtotal = bill.subtotal + addition.subtotal;
+  const locked = hasBillOffer(bill);
+  const terms = locked ? bill.offerSnapshot : selected;
+  let discount = locked ? bill.discount : addition.discount;
+  if (terms?.type === 'percent') discount = Math.round(subtotal * terms.value / 100);
+  if (terms?.type === 'flat') discount = terms.value;
+  discount = Math.min(subtotal, discount);
+  const tax = taxOn(subtotal - discount, taxPercent);
+  return { subtotal, discount, tax, total: subtotal - discount + tax };
+}

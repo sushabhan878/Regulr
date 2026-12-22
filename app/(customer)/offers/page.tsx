@@ -1,23 +1,31 @@
 import type { Metadata } from 'next';
 import { OffersList } from '@/components/customer/offers-list';
 import { getDeviceId, getGuest } from '@/lib/data/guest';
+import { getActiveBill } from '@/lib/data/orders';
+import { hasBillOffer } from '@/lib/offers';
 import { getOffersForGuest } from '@/lib/data/offers';
 import { requireRestaurant } from '@/lib/data/restaurant';
 
 export const metadata: Metadata = { title: 'Offers' };
 export const dynamic = 'force-dynamic';
 
-export default async function OffersPage() {
+export default async function OffersPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
   const restaurant = await requireRestaurant();
   const [guest, deviceId] = await Promise.all([
     getGuest(restaurant.id),
     getDeviceId(),
   ]);
-  const offers = await getOffersForGuest(restaurant.id, guest, deviceId);
+  const [offers, bill, params] = await Promise.all([
+    getOffersForGuest(restaurant.id, guest, deviceId),
+    guest ? getActiveBill(restaurant.id, guest.id) : null,
+    searchParams,
+  ]);
 
   return (
     <OffersList
       currency={restaurant.currency}
+      fromCheckout={params.from === 'checkout'}
+      lockedTitle={hasBillOffer(bill) ? bill?.offerSnapshot?.title ?? 'Existing offer' : null}
       hasGuest={!!guest}
       offers={offers.map((o) => ({
         id: o.id,

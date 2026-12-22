@@ -216,7 +216,8 @@ export function CartView({
           <Icon name="tag" size={16} className="text-accent" /> Offers
         </h2>
 
-        {offer && quote?.offerTitle ? (
+        {quote?.offerTitle && <Link href="/offers" prefetch={false} className="mb-3 block text-sm font-semibold text-accent">View all offers</Link>}
+        {quote?.offerTitle ? (
           <div className="flex items-start justify-between gap-3 rounded-control bg-success/10 p-3">
             <div>
               <p className="text-[14px] font-bold text-success">{quote.offerTitle}</p>
@@ -225,12 +226,12 @@ export function CartView({
                 {quote.freeItemName ? ` · ${quote.freeItemName} added free` : ''}
               </p>
             </div>
-            <button
+            {quote.locked ? <span className="text-xs font-semibold text-muted">On this bill</span> : <button
               onClick={() => setOffer(null)}
               className="text-[12px] font-semibold text-muted underline"
             >
               Remove
-            </button>
+            </button>}
           </div>
         ) : (
           <>
@@ -258,16 +259,16 @@ export function CartView({
               href="/offers"
               className="mt-3 flex items-center gap-1 text-[13px] font-semibold text-accent"
             >
-              See all offers <Icon name="arrow-right" size={14} />
+              View all offers <Icon name="arrow-right" size={14} />
             </Link>
           </>
         )}
 
-        {offers.length > 0 && (
+        {!quote?.locked && offers.length > 0 && (
           <div className="mt-4 space-y-2 border-t border-border/70 pt-3">
             {offers.map((o) => {
               const applied = offer?.id === o.id;
-              const meetsMin = subtotal >= o.minOrder;
+              const meetsMin = subtotal + (quote?.previousSubtotal ?? 0) >= o.minOrder;
               return (
                 <div
                   key={o.id}

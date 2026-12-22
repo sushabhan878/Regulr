@@ -15,7 +15,7 @@ import {
   type OrderStatus,
 } from '@/db/schema';
 import { quoteOrder, type QuoteLine } from '@/lib/offers';
-import { taxOn } from '@/lib/money';
+import { combinedPrice, hasBillOffer, snapshotOffer } from '@/lib/offers';
 import { localDayKey } from '@/lib/time';
 
 const ACTIVE_BILL_WINDOW_MS = 3 * 60 * 60 * 1000; // 3 hours
@@ -42,7 +42,27 @@ async function nextOrderNumber(restaurantId: string, executor: Pick<typeof db, '
 
 /* -------------------------------- create --------------------------------- */
 
+export class BillChanged extends Error {}
+
+function activeWhere(restaurantId: string, customerId: string) {
+  return and(
+    eq(orders.restaurantId, restaurantId),
+    eq(orders.customerId, customerId),
+    ne(orders.status, 'cancelled'),
+    gte(orders.createdAt, new Date(Date.now() - ACTIVE_BILL_WINDOW_MS)),
+  );
+}
+
+export function getActiveBill(restaurantId: string, customerId: string) {
+  return db.query.orders.findFirst({
+    where: activeWhere(restaurantId, customerId),
+    orderBy: desc(orders.createdAt),
+  });
+}
+
 export type CreateOrderInput = {
+  expectedBillId?: string | null;
+  expectedTotal?: number;
   restaurantId: string;
   customerId: string;
   checkout: { key: string; fingerprint: string } | null;
@@ -124,19 +144,16 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
 
     // If this guest already has a non-cancelled bill from the last 3 hours,
     // append the new items to that same bill instead of creating a separate one.
-    const since = new Date(Date.now() - ACTIVE_BILL_WINDOW_MS);
-    const activeBill = await tx.query.orders.findFirst({
-      where: and(
-        eq(orders.restaurantId, input.restaurantId),
-        eq(orders.customerId, input.customerId),
-        ne(orders.status, 'cancelled'),
-        gte(orders.createdAt, since),
-      ),
-      orderBy: desc(orders.createdAt),
-    });
+    const [activeBill] = await tx.select().from(orders)
+      .where(activeWhere(input.restaurantId, input.customerId))
+      .orderBy(desc(orders.createdAt)).limit(1).for('update');
+    if (input.expectedBillId !== undefined && input.expectedBillId !== (activeBill?.id ?? null)) {
+      throw new BillChanged();
+    }
 
     if (activeBill) {
-      const appliedOffer = !activeBill.offerId && input.offer ? input.offer : null;
+      if (input.offer && hasBillOffer(activeBill)) throw new BillChanged();
+      const appliedOffer = input.offer;
       if (appliedOffer) await claimOffer(tx, appliedOffer.id, input.customerId);
 
       // Only add the free item if we are actually applying its offer right now.
@@ -154,41 +171,10 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
         })),
       );
 
-      // Recompute the combined bill from every item on this order.
-      const allItems = await tx
-        .select({
-          nameSnapshot: orderItems.nameSnapshot,
-          priceSnapshot: orderItems.priceSnapshot,
-          quantity: orderItems.quantity,
-        })
-        .from(orderItems)
-        .where(eq(orderItems.orderId, activeBill.id));
-
-      const combinedSubtotal = allItems.reduce(
-        (sum, item) => sum + item.priceSnapshot * item.quantity,
-        0,
-      );
-
       const effectiveOfferId = activeBill.offerId ?? appliedOffer?.id ?? null;
-      const effectiveOffer = effectiveOfferId
-        ? await tx.query.offers.findFirst({ where: eq(offers.id, effectiveOfferId) })
-        : null;
-
-      let combinedDiscount = activeBill.discount;
-      if (effectiveOffer) {
-        if (effectiveOffer.type === 'percent') {
-          combinedDiscount = Math.round((combinedSubtotal * effectiveOffer.value) / 100);
-        } else if (effectiveOffer.type === 'flat') {
-          combinedDiscount = effectiveOffer.value;
-        } else {
-          combinedDiscount = Math.max(activeBill.discount, quote.discount);
-        }
-        combinedDiscount = Math.min(combinedDiscount, combinedSubtotal);
-      }
-
-      const taxable = Math.max(0, combinedSubtotal - combinedDiscount);
-      const combinedTax = taxOn(taxable, input.taxPercent);
-      const combinedTotal = taxable + combinedTax;
+      const { subtotal: combinedSubtotal, discount: combinedDiscount, tax: combinedTax, total: combinedTotal }
+        = combinedPrice(activeBill, quote, appliedOffer, input.taxPercent);
+      if (input.expectedTotal !== undefined && input.expectedTotal !== combinedTotal) throw new BillChanged();
 
       if (combinedSubtotal > 2_147_483_647 || combinedTotal > 2_147_483_647) {
         throw new OrderAmountTooLarge();
@@ -212,13 +198,14 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
           tax: combinedTax,
           total: combinedTotal,
           offerId: effectiveOfferId,
+          offerSnapshot: appliedOffer ? snapshotOffer(appliedOffer) : activeBill.offerSnapshot,
           note: mergedNote,
           updatedAt: new Date(),
         })
         .where(eq(orders.id, activeBill.id))
         .returning();
 
-      const spentDelta = Math.max(0, combinedTotal - activeBill.total);
+      const spentDelta = combinedTotal - activeBill.total;
       const [customer] = await tx
         .update(customers)
         .set({
@@ -251,6 +238,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
       };
     }
 
+    if (input.expectedTotal !== undefined && input.expectedTotal !== quote.total) throw new BillChanged();
     // Before anything is written: take the offer row, and re-check the limits
     // against what it says now rather than what it said in the route.
     if (input.offer) await claimOffer(tx, input.offer.id, input.customerId);
@@ -271,6 +259,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
         tax: quote.tax,
         total: quote.total,
         offerId: quote.offerId,
+        offerSnapshot: input.offer ? snapshotOffer(input.offer) : null,
         note: input.note,
       })
       .returning();
@@ -422,7 +411,7 @@ export async function getOrderDetail(
     tableLabel: row.tableLabel ?? null,
     customerName: row.customerName ?? null,
     customerMobile: row.customerMobile ?? null,
-    offerTitle: row.offerTitle ?? null,
+    offerTitle: row.order.offerSnapshot?.title ?? row.offerTitle ?? null,
   };
 }
 

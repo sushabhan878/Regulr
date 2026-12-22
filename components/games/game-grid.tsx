@@ -1,7 +1,8 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useState } from 'react';
+import { readBest } from './game-shell';
+import { useEffect, useState } from 'react';
 import { Icon } from '@/components/ui/icon';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
@@ -78,6 +79,11 @@ export function GameGrid({
 }) {
   const [open, setOpen] = useState<string | null>(null);
 
+  const [records, setRecords] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (!open) setRecords(Object.fromEntries(Object.keys(GAMES).map(k => [k, readBest(k)])));
+  }, [open]);
+
   const keys = [
     ...(spinEnabled ? ['spin'] : []),
     ...enabled.filter((k) => k !== 'spin' && k in GAMES),
@@ -97,11 +103,10 @@ export function GameGrid({
   }
 
   return (
-    <div className="px-4 py-4">
-      <h2 className="text-[17px] font-bold">Play while you wait</h2>
+    <div className="guest-enter px-4 py-6">
+      <h1 className="text-2xl font-bold tracking-tight">Play while you wait</h1>
       <p className="mt-1 text-[13px] text-muted">
-        No sign-up, no ads. The wheel gives a real discount you can use on this
-        order.
+        Pick a game for a quick round. No sign-up needed.
       </p>
 
       <div className="mt-4 grid grid-cols-2 gap-3">
@@ -115,8 +120,8 @@ export function GameGrid({
               // cn() merges through tailwind-merge, so the featured card's
               // flex-row actually replaces flex-col instead of racing it.
               className={cn(
-                'card tap flex flex-col items-start gap-1 p-4 text-left',
-                featured && 'col-span-2 flex-row items-center gap-3',
+                'guest-game card tap relative flex flex-col items-start gap-3 p-4 text-left',
+                featured && 'guest-feature col-span-2 flex-row items-center gap-3',
               )}
             >
               <span
@@ -133,6 +138,14 @@ export function GameGrid({
                 <span className="mt-0.5 block text-[12px] leading-snug text-muted">
                   {game.blurb}
                 </span>
+                {!!records[key] && (
+                  <span className="mt-2 block text-xs font-bold text-accent">
+                    Best · {records[key]}{key === 'memory' ? ' moves' : ''}
+                  </span>
+                )}
+                <span aria-hidden="true" className={featured ? 'hidden' : 'absolute right-4 top-5 text-muted'}>
+                  <Icon name="chevron-right" size={16} />
+                </span>
               </span>
               {featured && (
                 <span className="flex items-center gap-1 rounded-pill bg-accent px-2.5 py-1.5 text-[12px] font-bold text-accent-fg">
@@ -145,7 +158,7 @@ export function GameGrid({
       </div>
 
       <p className="mt-5 text-center text-[12px] text-muted">
-        Sound is off. Your scores stay on this phone.
+        Personal bests are saved on this device.
       </p>
     </div>
   );

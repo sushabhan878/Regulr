@@ -15,37 +15,50 @@ import { useCart } from './cart-provider';
 export function OffersList({
   offers,
   currency,
-  hasGuest,
+  hasGuest, fromCheckout, lockedTitle,
 }: {
   offers: PublicOffer[];
   currency: string;
   hasGuest: boolean;
+  fromCheckout: boolean;
+  lockedTitle: string | null;
 }) {
   const router = useRouter();
   const { setOffer, count } = useCart();
   const { toast } = useToast();
 
+  const notice = (
+    <>
+      {fromCheckout && <button className="text-sm font-bold text-accent" onClick={() => router.push('/checkout')}>← Back to checkout</button>}
+      {lockedTitle && <p className="rounded-control bg-accent-soft p-3 text-sm font-semibold">{lockedTitle} is already applied. Only one offer is allowed per bill.</p>}
+    </>
+  );
   if (offers.length === 0) {
     return (
+      <div className="space-y-4 p-4">
+      {notice}
       <EmptyState
         icon="tag"
         title="No offers right now"
         body="New offers show up here as soon as the restaurant publishes them."
       />
+      </div>
     );
   }
 
   const apply = (offer: PublicOffer) => {
     setOffer({ id: offer.id, code: offer.code, title: offer.title });
     toast(`${offer.title} will be applied at checkout`);
-    router.push(count > 0 ? '/cart' : '/');
+    router.push(fromCheckout ? '/checkout' : count > 0 ? '/cart' : '/');
   };
 
   const personal = offers.filter((o) => o.personal && o.eligible);
   const rest = offers.filter((o) => !(o.personal && o.eligible));
 
   return (
-    <div className="space-y-5 px-4 py-4">
+    <div className="guest-enter space-y-5 px-4 py-6">
+      <h1 className="text-2xl font-bold tracking-tight">Offers</h1>
+      {notice}
       {!hasGuest && (
         <p className="flex items-start gap-2 rounded-control bg-accent-soft p-3 text-[13px] text-accent">
           <Icon name="info" size={15} className="mt-0.5" />
@@ -61,7 +74,7 @@ export function OffersList({
           </h2>
           <div className="space-y-3">
             {personal.map((o) => (
-              <OfferCard key={o.id} offer={o} currency={currency} onApply={apply} />
+              <OfferCard key={o.id} offer={o} currency={currency} onApply={lockedTitle ? undefined : apply} />
             ))}
           </div>
         </section>
@@ -74,7 +87,7 @@ export function OffersList({
           </h2>
           <div className="space-y-3">
             {rest.map((o) => (
-              <OfferCard key={o.id} offer={o} currency={currency} onApply={apply} />
+              <OfferCard key={o.id} offer={o} currency={currency} onApply={lockedTitle ? undefined : apply} />
             ))}
           </div>
         </section>
@@ -113,7 +126,7 @@ function OfferCard({
 }: {
   offer: PublicOffer;
   currency: string;
-  onApply: (o: PublicOffer) => void;
+  onApply?: (o: PublicOffer) => void;
 }) {
   return (
     <article className={`card overflow-hidden ${offer.eligible ? '' : 'opacity-70'}`}>
@@ -167,7 +180,7 @@ function OfferCard({
         </ul>
 
         <div className="mt-3.5 flex items-center gap-2">
-          {offer.eligible ? (
+          {!onApply ? <span className="flex-1 text-xs text-muted">One offer per bill</span> : offer.eligible ? (
             <Button size="sm" onClick={() => onApply(offer)} className="flex-1">
               Apply to my order
             </Button>
@@ -176,7 +189,7 @@ function OfferCard({
               {REASON_TEXT(offer, currency)}
             </p>
           )}
-          {offer.code && <CopyCode code={offer.code} />}
+          {onApply && offer.code && <CopyCode code={offer.code} />}
         </div>
       </div>
     </article>
