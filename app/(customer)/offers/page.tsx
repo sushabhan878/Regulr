@@ -30,6 +30,7 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
       hasGuest={!!guest}
       offers={offers.map((o) => ({
         id: o.id,
+        isPrize: o.isPrize,
         title: o.title,
         description: o.description,
         type: o.type,

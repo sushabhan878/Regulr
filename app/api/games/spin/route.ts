@@ -1,10 +1,10 @@
 import { cookies } from 'next/headers';
-import { and, desc, eq, gte, isNull, or } from 'drizzle-orm';
+import { and, desc, eq, gte } from 'drizzle-orm';
 import { db } from '@/db';
 import { gamePlays, offers, type Offer } from '@/db/schema';
 import { handler, notFound, ok, tooMany } from '@/lib/api';
 import { getGuest } from '@/lib/data/guest';
-import { prizeWinCount, redemptionCount } from '@/lib/data/offers';
+import { prizeWinCount, redemptionCount, spinOwner } from '@/lib/data/offers';
 import { checkEligibility } from '@/lib/offers';
 import { rateLimit } from '@/lib/rate-limit';
 import { gamesConfig, getRestaurant } from '@/lib/data/restaurant';
@@ -22,10 +22,7 @@ async function recentSpin(
       eq(gamePlays.restaurantId, restaurantId),
       eq(gamePlays.game, 'spin'),
       gte(gamePlays.createdAt, new Date(Date.now() - hours * 3600_000)),
-      or(
-        customerId ? eq(gamePlays.customerId, customerId) : undefined,
-        deviceId ? and(isNull(gamePlays.customerId), eq(gamePlays.deviceId, deviceId)) : undefined,
-      ),
+      spinOwner(customerId, deviceId),
     ),
     orderBy: desc(gamePlays.createdAt),
   });

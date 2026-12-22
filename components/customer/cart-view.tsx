@@ -10,33 +10,18 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty';
 import { Icon } from '@/components/ui/icon';
 import { VegMark } from '@/components/ui/badge';
-import { useToast } from '@/components/ui/toast';
-import { cn } from '@/lib/utils';
 import { BillSummary } from './bill-summary';
 import { useCart } from './cart-provider';
 import { QtyStepper } from './qty-stepper';
 
-type CartOffer = {
-  id: string;
-  title: string;
-  code: string | null;
-  minOrder: number;
-  isPrize: boolean;
-};
-
 export function CartView({
   currency,
   tableLabel,
-  offers = [],
-  spinEnabled = false,
 }: {
   currency: string;
   tableLabel: string | null;
-  offers?: CartOffer[];
-  spinEnabled?: boolean;
 }) {
   const router = useRouter();
-  const { toast } = useToast();
   const {
     lines,
     ready,
@@ -46,13 +31,11 @@ export function CartView({
     setNote,
     remove,
     offer,
-    setOffer,
     orderNote,
     setOrderNote,
   } = useCart();
   const { quote, loading } = useQuote(lines, offer);
   const blocked = offMenu(quote, lines);
-  const [code, setCode] = useState('');
   const [openNote, setOpenNote] = useState<string | null>(null);
 
   if (!ready) return <div className="skeleton m-4 h-40 rounded-card" />;
@@ -71,13 +54,6 @@ export function CartView({
       />
     );
   }
-
-  const applyCode = () => {
-    const trimmed = code.trim().toUpperCase();
-    if (!trimmed) return;
-    setOffer({ code: trimmed });
-    setCode('');
-  };
 
   return (
     <div className="pb-36">
@@ -208,142 +184,6 @@ export function CartView({
           placeholder="Allergies, a celebration, serve everything together…"
           className="field mt-2 resize-none"
         />
-      </section>
-
-      {/* Offer */}
-      <section className="mx-4 mt-6 rounded-card border border-border bg-surface p-4 shadow-card">
-        <h2 className="mb-3 flex items-center gap-2 text-[15px] font-bold">
-          <Icon name="tag" size={16} className="text-accent" /> Offers
-        </h2>
-
-        {quote?.offerTitle && <Link href="/offers" prefetch={false} className="mb-3 block text-sm font-semibold text-accent">View all offers</Link>}
-        {quote?.offerTitle ? (
-          <div className="flex items-start justify-between gap-3 rounded-control bg-success/10 p-3">
-            <div>
-              <p className="text-[14px] font-bold text-success">{quote.offerTitle}</p>
-              <p className="text-[12px] text-success/80">
-                You save {formatMoney(quote.discount, currency)}
-                {quote.freeItemName ? ` · ${quote.freeItemName} added free` : ''}
-              </p>
-            </div>
-            {quote.locked ? <span className="text-xs font-semibold text-muted">On this bill</span> : <button
-              onClick={() => setOffer(null)}
-              className="text-[12px] font-semibold text-muted underline"
-            >
-              Remove
-            </button>}
-          </div>
-        ) : (
-          <>
-            {offer && quote?.offerMessage && (
-              <p className="mb-2 flex items-start gap-1.5 text-[13px] text-danger">
-                <Icon name="alert" size={14} className="mt-0.5" />
-                {quote.offerMessage}
-              </p>
-            )}
-            <div className="flex gap-2">
-              <input
-                value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
-                onKeyDown={(e) => e.key === 'Enter' && applyCode()}
-                placeholder="Enter a code"
-                aria-label="Offer code"
-                maxLength={24}
-                className="field py-2.5 uppercase tracking-wide"
-              />
-              <Button variant="secondary" onClick={applyCode} className="shrink-0">
-                Apply
-              </Button>
-            </div>
-            <Link
-              href="/offers"
-              className="mt-3 flex items-center gap-1 text-[13px] font-semibold text-accent"
-            >
-              View all offers <Icon name="arrow-right" size={14} />
-            </Link>
-          </>
-        )}
-
-        {!quote?.locked && offers.length > 0 && (
-          <div className="mt-4 space-y-2 border-t border-border/70 pt-3">
-            {offers.map((o) => {
-              const applied = offer?.id === o.id;
-              const meetsMin = subtotal + (quote?.previousSubtotal ?? 0) >= o.minOrder;
-              return (
-                <div
-                  key={o.id}
-                  className={cn(
-                    'flex items-center gap-2.5 rounded-control border px-3 py-2.5 transition',
-                    applied ? 'border-accent bg-accent-soft/50' : 'border-border/80 bg-surface-2/40',
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-[15px]',
-                      applied
-                        ? 'bg-accent text-accent-fg'
-                        : o.isPrize
-                          ? 'bg-accent-soft text-accent'
-                          : 'bg-surface text-accent',
-                    )}
-                    aria-hidden="true"
-                  >
-                    {o.isPrize ? '🎁' : <Icon name="tag" size={14} />}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13.5px] font-semibold text-fg">
-                      {o.title}
-                    </p>
-                    <p className="truncate text-[11.5px] text-muted">
-                      {o.code ? o.code : o.isPrize ? 'Won on Spin' : 'Offer'}
-                      {o.minOrder > 0 ? ` · Min. ${formatMoney(o.minOrder, currency)}` : ''}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={!applied && !meetsMin}
-                    onClick={() => {
-                      if (applied) {
-                        setOffer(null);
-                        toast('Offer removed');
-                      } else {
-                        setOffer({ id: o.id, code: o.code, title: o.title });
-                        toast(`Applied: ${o.title}`);
-                      }
-                    }}
-                    className={cn(
-                      'shrink-0 rounded-pill px-2.5 py-1 text-[12px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50',
-                      applied
-                        ? 'border border-accent/40 bg-surface text-accent'
-                        : 'bg-accent text-accent-fg',
-                    )}
-                  >
-                    {applied ? 'Remove' : meetsMin ? 'Apply' : 'Locked'}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {spinEnabled && (
-          <Link
-            href="/games"
-            className="mt-3 flex items-center gap-3 rounded-control border border-accent/35 bg-accent-soft/60 px-3 py-2.5 transition active:scale-[0.99]"
-          >
-            <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-accent text-[16px] text-accent-fg"
-              aria-hidden="true"
-            >
-              🎯
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[13.5px] font-bold text-fg">Spin to Win a discount</p>
-              <p className="text-[11.5px] text-muted">Try your luck — your cart stays saved</p>
-            </div>
-            <Icon name="chevron-right" size={16} className="shrink-0 text-accent" />
-          </Link>
-        )}
       </section>
 
       <BillSummary

@@ -1,5 +1,5 @@
 import { unstable_cache } from 'next/cache';
-import { and, asc, count, eq, gte, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
   gamePlays,
@@ -76,6 +76,14 @@ export const getActiveOffers = (restaurantId: string): Promise<Offer[]> =>
       ),
     );
 
+// A signed-in guest keeps anonymous wins from this device, never another account's.
+export function spinOwner(customerId: string | null, deviceId: string | null) {
+  return or(
+    customerId ? eq(gamePlays.customerId, customerId) : undefined,
+    deviceId ? and(isNull(gamePlays.customerId), eq(gamePlays.deviceId, deviceId)) : undefined,
+  );
+}
+
 export type OfferForGuest = Offer & {
   eligible: boolean;
   reason?: Ineligible;
@@ -90,7 +98,7 @@ export type OfferForGuest = Offer & {
  *
  * Non-prize wheel spins (`offerId = null`, e.g. "Better luck next time") are
  * never included here. Won wheel prizes appear only for the guest/device that
- * actually won them within the last 7 days, and only while unused.
+ * actually won them within the last 7 days. Redeemed prizes stay visible but disabled.
  */
 export async function getOffersForGuest(
   restaurantId: string,
@@ -102,13 +110,7 @@ export async function getOffersForGuest(
   // Include active wheel prize offers won by this guest or device (last 7 days).
   let wonOffers: Offer[] = [];
   const winCountByOffer = new Map<string, number>();
-  const owner = customer
-    ? deviceId
-      ? or(eq(gamePlays.customerId, customer.id), eq(gamePlays.deviceId, deviceId))
-      : eq(gamePlays.customerId, customer.id)
-    : deviceId
-      ? eq(gamePlays.deviceId, deviceId)
-      : null;
+  const owner = spinOwner(customer?.id ?? null, deviceId);
 
   if (owner) {
     const winRows = await db
@@ -170,28 +172,23 @@ export async function getOffersForGuest(
       )
     : new Map<string, number>();
 
-  const decorated = all
-    .filter((o) => {
-      // Hide a won wheel prize once the guest has redeemed all their wins.
-      if (!o.isPrize) return true;
-      const used = redemptions.get(o.id) ?? 0;
-      const wins = winCountByOffer.get(o.id) ?? 0;
-      return wins > used;
-    })
-    .map<OfferForGuest>((o) => {
-      const result = checkEligibility({
-        offer: o,
-        customer,
-        redemptions: redemptions.get(o.id) ?? 0,
-      });
-      return {
-        ...o,
-        eligible: result.eligible,
-        reason: result.eligible ? undefined : result.reason,
-        personal: o.isPrize || o.audience !== 'all',
-        freeItemName: o.freeItemId ? nameOf.get(o.freeItemId) ?? null : null,
-      };
+  const decorated = all.map<OfferForGuest>((o) => {
+    const used = redemptions.get(o.id) ?? 0;
+    const exhausted = (o.isPrize && used >= (winCountByOffer.get(o.id) ?? 0))
+      || (o.perCustomerLimit > 0 && used >= o.perCustomerLimit);
+    const result = checkEligibility({
+      offer: o,
+      customer,
+      redemptions: used,
     });
+    return {
+      ...o,
+      eligible: !exhausted && result.eligible,
+      reason: exhausted ? 'per_customer_limit' : result.eligible ? undefined : result.reason,
+      personal: o.isPrize || o.audience !== 'all',
+      freeItemName: o.freeItemId ? nameOf.get(o.freeItemId) ?? null : null,
+    };
+  });
 
   // Eligible first, personal before public, then biggest minimum last.
   return decorated.sort((a, b) => {
@@ -237,13 +234,7 @@ export async function prizeWinCount(
   customerId: string | null,
   deviceId: string | null,
 ): Promise<number> {
-  const owner = customerId
-    ? deviceId
-      ? or(eq(gamePlays.customerId, customerId), eq(gamePlays.deviceId, deviceId))
-      : eq(gamePlays.customerId, customerId)
-    : deviceId
-      ? eq(gamePlays.deviceId, deviceId)
-      : null;
+  const owner = spinOwner(customerId, deviceId);
 
   if (!owner) return 0;
 

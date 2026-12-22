@@ -1,6 +1,6 @@
 'use client';
 
-import { SpinNotice } from './spin-notice';
+import { CheckoutOffers } from './checkout-offers';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -54,7 +54,7 @@ export function CheckoutFlow({
 }) {
   const router = useRouter();
   const { toast } = useToast();
-  const { lines, count, offer, setOffer, orderNote, clear, ready } = useCart();
+  const { lines, count, offer, orderNote, clear, ready } = useCart();
   const { quote, loading, refresh } = useQuote(lines, offer);
   const blocked = offMenu(quote, lines);
 
@@ -371,40 +371,8 @@ export function CheckoutFlow({
         )}
       </section>
 
-      <section aria-live="polite" className="card mx-4 mt-4 space-y-2 p-4 text-sm">
-        {quote?.billId && (
-          <p className="text-muted">Full bill includes {formatMoney(quote.previousSubtotal, currency)} in earlier items before discounts and tax.</p>
-        )}
-        {!quote ? (
-          loading ? 'Checking your bill…' : (
-            <button onClick={refresh} className="font-semibold text-accent">Couldn’t load your bill. Retry</button>
-          )
-        ) : quote.offerTitle ? (
-          <>
-            <div className="flex items-center gap-2 font-bold text-success">
-              <Icon name="tag" size={16} /> {quote.offerTitle} applied
-            </div>
-            <p>You save {formatMoney(quote.discount, currency)} on this bill.
-              {quote.freeItemName && ` Free item · ${quote.freeItemName}`}
-            </p>
-            {quote.locked && <p className="text-muted">Your original offer applies to the full bill. Fixed discounts and free items apply once.</p>}
-          </>
-        ) : (
-          <p className={quote.offerMessage ? 'text-danger' : 'text-muted'}>
-            {quote.offerMessage || 'One offer can be applied per bill.'}
-          </p>
-        )}
-        <div className="flex items-center justify-between border-t border-border pt-2">
-          <Link href="/offers?from=checkout" prefetch={false} className="flex items-center gap-1 py-1 font-semibold text-accent">
-            View all offers <Icon name="arrow-right" size={14} />
-          </Link>
-          {offer && quote && !quote.locked && <button disabled={busy} onClick={() => setOffer(null)} className="text-muted underline">Remove offer</button>}
-        </div>
-      </section>
-
-      <div className="mx-4">
-        <SpinNotice key={knownGuest?.mobile ?? 'guest'} appliedId={quote?.offerId} locked={quote?.locked} />
-      </div>
+      <CheckoutOffers key={knownGuest?.mobile ?? 'guest'} quote={quote} loading={loading}
+        refresh={refresh} busy={busy} currency={currency} />
 
       {/* Who is ordering */}
       {mode === 'known' && knownGuest && (

@@ -197,6 +197,7 @@ export function quoteOrder({
 
 /** The shape the customer app receives for one offer. */
 export type PublicOffer = {
+  isPrize: boolean;
   id: string;
   title: string;
   description: string | null;

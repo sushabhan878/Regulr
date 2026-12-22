@@ -1,5 +1,6 @@
 'use client';
 
+import { useQuote } from '@/lib/hooks/use-quote';
 import { SpinNotice } from './spin-notice';
 import { useRouter } from 'next/navigation';
 import { formatMoney } from '@/lib/money';
@@ -26,25 +27,29 @@ export function OffersList({
   lockedId: string | null;
 }) {
   const router = useRouter();
-  const { setOffer, count } = useCart();
+  const { setOffer, count, lines, offer: selected } = useCart();
+  const { quote } = useQuote(selected && !lockedTitle ? lines : [], selected);
+  const appliedId = lockedId ?? quote?.offerId;
   const { toast } = useToast();
 
   const notice = (
     <>
       {fromCheckout && <button className="text-sm font-bold text-accent" onClick={() => router.push('/checkout')}>← Back to checkout</button>}
-      <SpinNotice appliedId={lockedId} locked={!!lockedTitle} />
-      {lockedTitle && <p className="rounded-control bg-accent-soft p-3 text-sm font-semibold">{lockedTitle} is already applied. Only one offer is allowed per bill.</p>}
+      <SpinNotice appliedId={appliedId} locked={!!lockedTitle} />
+      {lockedTitle && !offers.some(o => o.id === lockedId) && <p className="rounded-control bg-success/10 p-3 text-sm font-semibold text-success">{lockedTitle} is already applied. Only one offer is allowed per bill.</p>}
     </>
   );
   if (offers.length === 0) {
     return (
       <div className="space-y-4 p-4">
-      {notice}
-      <EmptyState
-        icon="tag"
-        title="No offers right now"
-        body="New offers show up here as soon as the restaurant publishes them."
-      />
+        {notice}
+        {!lockedTitle && (
+          <EmptyState
+            icon="tag"
+            title="No offers right now"
+            body="New offers show up here as soon as the restaurant publishes them."
+          />
+        )}
       </div>
     );
   }
@@ -52,7 +57,7 @@ export function OffersList({
   const apply = (offer: PublicOffer) => {
     setOffer({ id: offer.id, code: offer.code, title: offer.title });
     toast(`${offer.title} will be applied at checkout`);
-    router.push(fromCheckout ? '/checkout' : count > 0 ? '/cart' : '/');
+    router.push(fromCheckout || count > 0 ? '/checkout' : '/');
   };
 
   const personal = offers.filter((o) => o.personal && o.eligible);
@@ -77,7 +82,7 @@ export function OffersList({
           </h2>
           <div className="space-y-3">
             {personal.map((o) => (
-              <OfferCard key={o.id} offer={o} currency={currency} onApply={lockedTitle ? undefined : apply} />
+              <OfferCard key={o.id} offer={o} currency={currency} applied={appliedId === o.id} onApply={lockedTitle ? undefined : apply} />
             ))}
           </div>
         </section>
@@ -90,7 +95,7 @@ export function OffersList({
           </h2>
           <div className="space-y-3">
             {rest.map((o) => (
-              <OfferCard key={o.id} offer={o} currency={currency} onApply={lockedTitle ? undefined : apply} />
+              <OfferCard key={o.id} offer={o} currency={currency} applied={appliedId === o.id} onApply={lockedTitle ? undefined : apply} />
             ))}
           </div>
         </section>
@@ -126,13 +131,16 @@ function OfferCard({
   offer,
   currency,
   onApply,
+  applied,
 }: {
+  applied: boolean;
   offer: PublicOffer;
   currency: string;
   onApply?: (o: PublicOffer) => void;
 }) {
+  const available = !applied && offer.eligible && !!onApply;
   return (
-    <article className={`card overflow-hidden ${offer.eligible ? '' : 'opacity-70'}`}>
+    <article className={`card overflow-hidden ${applied ? 'bg-success/10 ring-1 ring-success/40' : available ? '' : 'opacity-[.65] grayscale'}`}>
       {offer.bannerUrl && (
         <img
           src={cdnImage(offer.bannerUrl, IMG.full)}
@@ -148,11 +156,11 @@ function OfferCard({
             <span className="inline-block rounded-control bg-accent px-2 py-1 text-[12px] font-extrabold tracking-wide text-accent-fg">
               {offerBadge(offer, currency)}
             </span>
-            <h3 className="mt-2 text-[15px] font-bold leading-snug">{offer.title}</h3>
+            <h3 className={`mt-2 text-[15px] font-bold leading-snug ${applied ? 'text-success' : ''}`}>{offer.title}</h3>
           </div>
           {offer.personal && (
             <Badge tone="accent" icon="spark">
-              {AUDIENCE_LABELS[offer.audience]}
+              {offer.isPrize ? 'Spin to Win' : AUDIENCE_LABELS[offer.audience]}
             </Badge>
           )}
         </div>
@@ -183,16 +191,18 @@ function OfferCard({
         </ul>
 
         <div className="mt-3.5 flex items-center gap-2">
-          {!onApply ? <span className="flex-1 text-xs text-muted">One offer per bill</span> : offer.eligible ? (
+          {applied ? (
+            <span className="font-bold text-success">Applied to your bill</span>
+          ) : available && onApply ? (
             <Button size="sm" onClick={() => onApply(offer)} className="flex-1">
               Apply to my order
             </Button>
           ) : (
             <p className="flex-1 text-[12.5px] font-semibold text-muted">
-              {REASON_TEXT(offer, currency)}
+              {offer.eligible ? 'One offer per bill' : REASON_TEXT(offer, currency)}
             </p>
           )}
-          {onApply && offer.code && <CopyCode code={offer.code} />}
+          {available && offer.code && <CopyCode code={offer.code} />}
         </div>
       </div>
     </article>
