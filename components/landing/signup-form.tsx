@@ -1,5 +1,6 @@
 'use client';
 
+import { TrialLink } from '@/components/landing/trial-link';
 import {PaymentQr,type Checkout} from '@/components/payment-qr';
 import { useEffect,useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -187,6 +188,7 @@ export function SignupForm({lifetime}:{lifetime:string|null}) {
         </div>
         <p className="mt-2 text-[13px] text-muted">We may discount your UPI total by up to 99 paise to identify your payment.</p>
       </fieldset>
+      <TrialLink />
       <Input label="Restaurant name" required value={form.restaurantName} onChange={set('restaurantName')} error={errors.restaurantName} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Input label="Your name" required value={form.ownerName} onChange={set('ownerName')} error={errors.ownerName} autoComplete="name" />

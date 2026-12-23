@@ -1,3 +1,4 @@
+import { TrialLink } from '@/components/landing/trial-link';
 import { availability } from '@/lib/billing/invoices';
 import Link from 'next/link';
 import QRCode from 'qrcode';
@@ -352,6 +353,7 @@ export default async function LandingPage() {
           <p className="mx-auto mt-6 max-w-xl text-[17px] leading-relaxed text-muted">
             Two ways to start while we onboard our first restaurants. Both come with everything below.
           </p>
+          <div className="mt-6"><TrialLink /></div>
         </div>
 
         <div className="mx-auto mt-14 grid max-w-5xl gap-5 lg:grid-cols-2">
