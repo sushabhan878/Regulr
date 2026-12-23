@@ -24,20 +24,20 @@ export default async function Payments() {
   const date = (s: string) => new Date(s).toLocaleDateString('en-IN', {timeZone:'Asia/Kolkata'});
   return <>
     <PaymentRefresh />
-    <h1 className="text-xl font-bold">Payments</h1>
+    <h1 className="console-title">Payments</h1>
     <p className="my-3 text-sm text-muted">Latest 200 attempts. Refreshes every 30 seconds. Automatic receiver {devices.some(d=>d.ready)?'online':'offline'}. Verified plans use SMS alerts. Reconciled plans have bank confirmation.</p>
     <PaymentControls devices={devices.map(d=>d.id)} claims={claims} />
-    <div className="overflow-x-auto rounded-xl border border-line bg-surface">
-      <table className="w-full text-left text-sm">
-        <thead><tr>{['Restaurant','Created','Plan','Amount','Status','Payment or invoice ID'].map(label =>
+    <div className="card overflow-hidden">
+      <table className="payment-table w-full text-left text-sm">
+        <thead className="bg-canvas text-xs uppercase tracking-wide text-muted"><tr>{['Restaurant','Created','Plan','Amount','Status','Payment or invoice ID'].map(label =>
           <th className="p-3" key={label}>{label}</th>)}</tr></thead>
         <tbody>{rows.map(row => <tr key={row.id} className="border-t border-line">
           <td className="p-3 font-semibold">{row.name}</td>
-          <td className="p-3">{date(row.created_at)}</td>
-          <td className="p-3">{row.plan}{row.valid_until && ' until ' + date(row.valid_until)}</td>
-          <td className="p-3">₹{(row.amount_paise/100).toLocaleString('en-IN')}</td>
-          <td className="p-3">{row.status.replaceAll('_',' ')}</td>
-          <td className="p-3 font-mono text-xs">{row.payment_id ?? row.id}</td>
+          <td data-label="Created" className="p-3">{date(row.created_at)}</td>
+          <td data-label="Plan" className="p-3 capitalize">{row.plan}{row.valid_until && ' until ' + date(row.valid_until)}</td>
+          <td data-label="Amount" className="p-3 tabular-nums">₹{(row.amount_paise/100).toLocaleString('en-IN')}</td>
+          <td data-label="Status" className="p-3">{row.status.replaceAll('_',' ')}</td>
+          <td data-label="Payment or invoice ID" className="p-3 font-mono text-xs">{row.payment_id ?? row.id}</td>
         </tr>)}</tbody>
       </table>
       {!rows.length && <p className="p-4">No payments yet.</p>}

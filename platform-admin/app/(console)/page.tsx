@@ -14,11 +14,12 @@ export default async function RestaurantsPage() {
 
   return (
     <div className="space-y-6">
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Restaurants" value={n(stats.restaurants.total)} hint={`${stats.restaurants.active} active · ${stats.restaurants.suspended} suspended`} />
-        <Stat label="New restaurants" value={n(stats.restaurants.newWeek)} hint={`this week · ${stats.restaurants.newMonth} this month`} />
-        <Stat label="Signup requests" value={n(stats.signups.open)} hint={`to do · ${stats.signups.week} this week · ${stats.signups.converted30} created in 30d`} />
-        <Stat label="Orders, 30 days" value={n(stats.orders.last30)} hint={`${inr(stats.orders.value30)} · ${n(stats.guests.new30)} new guests`} />
+      <h1 className="console-title">Restaurants</h1>
+      <section aria-label="Platform overview" className="grid grid-cols-2 gap-3 min-[880px]:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 xl:gap-4">
+        <Stat icon="restaurants" label="Total restaurants" value={n(stats.restaurants.total)} hint={`${stats.restaurants.active} active · ${stats.restaurants.suspended} suspended`} />
+        <Stat icon="plus" label="New in 7 days" value={n(stats.restaurants.newWeek)} hint={`${stats.restaurants.newMonth} this month`} />
+        <Stat icon="signups" label="Open requests" value={n(stats.signups.open)} hint={`${stats.signups.week} new in 7 days · ${stats.signups.converted30} converted in 30 days`} />
+        <Stat icon="orders" label="Orders in 30 days" value={n(stats.orders.last30)} hint={`${inr(stats.orders.value30)} · ${n(stats.guests.new30)} new guests`} />
       </section>
       <Restaurants rows={rows} domain={platformDomain()} />
     </div>

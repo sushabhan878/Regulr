@@ -7,5 +7,10 @@ export const metadata: Metadata = { title: 'Signup requests' };
 export const dynamic = 'force-dynamic';
 
 export default async function SignupsPage() {
-  return <Signups rows={await listSignups()} domain={platformDomain()} />;
+  return (
+    <div className="space-y-6">
+      <h1 className="console-title">Signup requests</h1>
+      <Signups rows={await listSignups()} domain={platformDomain()} />
+    </div>
+  );
 }

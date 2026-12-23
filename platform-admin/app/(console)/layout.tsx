@@ -9,7 +9,9 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   return (
     <ToastProvider>
       <ConsoleNav email={op.email} />
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">{children}</main>
+      <main className="console-content lg:ml-64">
+        <div className="mx-auto max-w-[1560px] px-4 py-5 sm:p-6 xl:p-8">{children}</div>
+      </main>
     </ToastProvider>
   );
 }

@@ -58,3 +58,64 @@
   padding: 2rem;
 }
 .auth-card .field { padding-block: 0.8rem; }
+
+@layer components {
+  .console-title {
+    @apply text-2xl font-bold leading-tight tracking-tight sm:text-[28px];
+  }
+  .console-content { font-size: 15px; overflow-wrap: anywhere; }
+  .console-content tbody tr { transition: background-color .15s ease; }
+  .console-content tbody tr:hover { background-color: rgb(255 255 255 / .025); }
+  .console-content [role="tab"] { min-height: 36px; }
+  .console-content th { font-size: 11px; white-space: nowrap; }
+  .payment-table :is(th, td):nth-child(4) { text-align: right; }
+}
+
+@media (min-width: 1280px) {
+  .directory-table, .payment-table { table-layout: fixed; }
+  .directory-table :is(th,td) { padding-inline: 12px; }
+  .directory-table :is(th,td):first-child { padding-left: 16px; }
+  .directory-table :is(th,td):last-child { padding-right: 16px; }
+  .directory-table td:last-child > div {
+    display: grid;
+    grid-template-columns: 64px 52px 100px;
+  }
+  .directory-table td:last-child button:last-child { grid-column: 3; }
+  .directory-table th:nth-child(3) { width: 132px; }
+  .directory-table th:nth-child(4) { width: 105px; }
+  .directory-table th:nth-child(5) { width: 80px; }
+  .directory-table th:nth-child(6) { width: 108px; }
+  .directory-table th:last-child { width: 256px; }
+  .payment-table th:last-child { width: 23%; }
+  .payment-table th:nth-child(2), .payment-table th:nth-child(4) { width: 12%; }
+}
+
+@media (max-width: 1279px) {
+  .console-content :is(table,tbody) { display: block; }
+  .console-content thead { @apply sr-only; }
+  .console-content tbody tr { display: grid; gap: 8px; padding: 16px; }
+  .console-content tbody td { min-width: 0; padding: 0; text-align: left; }
+  .console-content td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font: 500 12px/1.6 'Segoe UI', sans-serif;
+    color: theme('colors.muted');
+  }
+  .directory-table tr { grid-template-columns: 1fr .8fr 1fr; }
+  .directory-table td:nth-child(-n+3), .directory-table td:last-child,
+  .payment-table td:first-child, .payment-table td:last-child { grid-column: 1 / -1; }
+  .directory-table td:last-child > div { justify-content: flex-start; }
+  .directory-table button { min-height: 40px; }
+  .payment-table tr { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (min-width: 680px) and (max-width: 1279px) {
+  .directory-table tr { grid-template-columns: 1.5fr 1fr 1fr; align-items: center; }
+  .directory-table td:nth-child(-n+3) { grid-column: auto; }
+  .directory-table td:last-child > div { justify-content: flex-end; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .console-content > div { animation: console-in .18s ease-out; }
+  dialog[open] { animation: drawer-in .18s ease-out; }
+  @keyframes console-in { from { opacity: .5; } }
+  @keyframes drawer-in { from { transform: translateX(-100%); } }
+}

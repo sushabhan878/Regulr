@@ -51,10 +51,6 @@ export function Signups({ rows, domain }: { rows: SignupRow[]; domain: string | 
   return (
     <>
       <section className="card overflow-hidden">
-        <div className="border-b border-line p-4">
-          <h2 className="text-lg font-bold">Signup requests</h2>
-          <p className="text-[14px] text-muted">From the Get started form on the landing page. Nothing is created until you create it.</p>
-        </div>
         <div className="flex flex-wrap gap-1.5 border-b border-line px-4 py-2.5" role="tablist">
           {(
             [
@@ -82,7 +78,7 @@ export function Signups({ rows, domain }: { rows: SignupRow[]; domain: string | 
           <ul className="divide-y divide-line">
             {shown.map((r) => (
               <li key={r.id} className="flex flex-wrap items-start gap-4 p-4">
-                <div className="min-w-[240px] flex-1">
+                <div className="min-w-0 basis-full [overflow-wrap:anywhere] md:flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-semibold">{r.restaurantName}</p>
                     <Badge tone={TONE[r.status]}>{r.status}</Badge>

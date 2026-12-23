@@ -77,16 +77,16 @@ export function Restaurants({ rows, domain }: { rows: RestaurantRow[]; domain: s
   return (
     <>
       <section className="card overflow-hidden">
-        <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
-          <h2 className="mr-auto text-lg font-bold">Restaurants</h2>
+        <div className="grid grid-cols-[1fr_auto] items-center gap-3 border-b border-line p-4 md:flex">
+          <h2 className="mr-auto text-base font-bold">Directory</h2>
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search name, address, owner"
             aria-label="Search restaurants"
-            className="field w-full py-2 sm:w-64"
+            className="field col-span-2 row-start-2 w-full py-2 md:w-72"
           />
-          <Button size="sm" onClick={() => setAdding(true)}>
+          <Button size="sm" className="min-h-10" onClick={() => setAdding(true)}>
             + Add restaurant
           </Button>
         </div>
@@ -97,7 +97,7 @@ export function Restaurants({ rows, domain }: { rows: RestaurantRow[]; domain: s
               ['all', 'All'],
               ['active', 'Active'],
               ['suspended', 'Suspended'],
-              ['pending', 'Owner not signed in yet'],
+              ['pending', 'Awaiting owner'],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -121,7 +121,7 @@ export function Restaurants({ rows, domain }: { rows: RestaurantRow[]; domain: s
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] text-left text-[14px]">
+            <table className="directory-table w-full text-left text-sm">
               <thead className="bg-canvas text-[12px] uppercase tracking-wide text-muted">
                 <tr>
                   <th className="px-4 py-2.5 font-semibold">Restaurant</th>
@@ -131,7 +131,7 @@ export function Restaurants({ rows, domain }: { rows: RestaurantRow[]; domain: s
                   <th className="px-4 py-2.5 text-right font-semibold">Guests</th>
                   <th className="px-4 py-2.5 font-semibold">Last active</th>
                   <th className="px-4 py-2.5">
-                    <span className="sr-only">Actions</span>
+                    <span className="block text-center font-semibold">Actions</span>
                   </th>
                 </tr>
               </thead>
@@ -140,7 +140,7 @@ export function Restaurants({ rows, domain }: { rows: RestaurantRow[]; domain: s
                   <tr key={r.id} className={clsx(!r.isActive && 'bg-canvas/60')}>
                     <td className="px-4 py-3">
                       <p className="font-semibold">{r.name}</p>
-                      <p className="text-[13px] text-muted">
+                      <p className="mt-0.5 text-[13px] text-muted">
                         {domain ? (
                           <a href={`https://menu-${r.slug}.${domain}`} target="_blank" rel="noreferrer" className="hover:text-accent">
                             {r.slug} ↗
@@ -148,14 +148,14 @@ export function Restaurants({ rows, domain }: { rows: RestaurantRow[]; domain: s
                         ) : (
                           r.slug
                         )}
-                        {r.city ? ` · ${r.city}` : ''} · added {formatDate(r.createdAt)}
+                        {r.city ? ` · ${r.city}` : ''}<span className="block">Added {formatDate(r.createdAt)}</span>
                       </p>
                     </td>
                     <td className="px-4 py-3">
                       {r.ownerEmail ? (
                         <>
-                          <p className="truncate">{r.ownerName || r.ownerEmail}</p>
-                          {r.ownerName && <p className="truncate text-[13px] text-muted">{r.ownerEmail}</p>}
+                          <p>{r.ownerName || r.ownerEmail}</p>
+                          {r.ownerName && <p className="text-[13px] text-muted">{r.ownerEmail}</p>}
                         </>
                       ) : (
                         <span className="text-muted">No owner</span>
@@ -167,11 +167,11 @@ export function Restaurants({ rows, domain }: { rows: RestaurantRow[]; domain: s
                         {r.ownerNeverSignedIn && <Badge tone="warn">Awaiting owner</Badge>}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums">{r.orders30.toLocaleString('en-IN')}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{r.guests.toLocaleString('en-IN')}</td>
-                    <td className="px-4 py-3 text-muted">{r.lastActiveAt ? timeAgo(r.lastActiveAt) : 'Never'}</td>
+                    <td data-label="Orders · 30d" className="px-4 py-3 text-right tabular-nums">{r.orders30.toLocaleString('en-IN')}</td>
+                    <td data-label="Guests" className="px-4 py-3 text-right tabular-nums">{r.guests.toLocaleString('en-IN')}</td>
+                    <td data-label="Last active" className="px-4 py-3 text-muted">{r.lastActiveAt ? timeAgo(r.lastActiveAt) : 'Never'}</td>
                     <td className="px-4 py-3">
-                      <div className="flex justify-end gap-1">
+                      <div className="flex flex-wrap justify-end gap-1">
                         <Button
                           size="sm"
                           variant="secondary"
