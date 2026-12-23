@@ -105,7 +105,7 @@ export function ItemCard({
         ) : null}
       </button>
 
-      <div className="flex w-[112px] shrink-0 flex-col items-center">
+      <div className="isolate flex w-[112px] shrink-0 flex-col items-center">
         {item.imageUrl ? (
           <>
             <button onClick={onOpen} className="block w-full" aria-label={`${item.name} photo`}>
@@ -119,7 +119,7 @@ export function ItemCard({
                 className="h-[112px] w-full rounded-control object-cover"
               />
             </button>
-            <div className="-mt-5">{control}</div>
+            <div className="relative z-10 -mt-5">{control}</div>
           </>
         ) : (
           <div className="flex h-full w-full items-end justify-center">{control}</div>
