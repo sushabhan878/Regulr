@@ -24,6 +24,11 @@ const env = {
   ADMIN_EMAIL: `operator-${suffix}@example.test`,
   ADMIN_PASSWORD: 'Test-operator-42',
   RESEND_API_KEY: '',
+  KOTAK_CHECKOUT: 'enabled',
+  KOTAK_BILLING_KEY: randomUUID() + randomUUID(),
+  KOTAK_VPA: 'fixture@example',
+  KOTAK_PAYEE: 'Integration Test',
+  KOTAK_ACCOUNT_SUFFIX: '0000',
   NEXT_TELEMETRY_DISABLED: '1',
 };
 
@@ -142,7 +147,29 @@ try {
 
   const ownerEmail = `owner-${suffix}@example.test`;
   const signup = { restaurantName: `Harbor ${suffix}`, ownerName: 'Test Owner', email: ownerEmail, phone: mobile };
-  expectStatus(await request(domain, '/api/signup', { method: 'POST', data: signup }), 200);
+  expectStatus(await request(domain, '/api/signup', { method: 'POST', data: signup }), 400);
+  const attempt = { ...signup, plan: 'monthly', token: randomUUID() };
+  const observer = randomUUID();
+  await rows(`insert into regulr_observers(id, issued_by, code_hash, paired_at, auto_on, auto_seen)
+    values ($1, $1, $2, now(), true, now())`, [observer, suffix]);
+  const start = () => request(domain, '/api/signup', { method: 'POST', data: attempt });
+  const invoice = expectStatus(await start(), 200);
+  assert.ok(invoice.id && invoice.qr);
+  assert.equal(invoice.vpa, env.KOTAK_VPA);
+  assert.equal(expectStatus(await start(), 200).id, invoice.id);
+  const status = () => request(domain, '/api/signup/status', {
+    method: 'POST', data: { token: attempt.token },
+  });
+  assert.equal(expectStatus(await status(), 200).status, 'PENDING');
+  assert.equal((await rows('select id from users where email = $1', [ownerEmail])).length, 0);
+
+  // Simulate the receiver's committed credit in regulr_test. The billing suite
+  // exercises payment matching separately. Polling must finish the signup.
+  const credited = await rows(`update regulr_invoices set status='OBSERVED_SUCCESS', payment_id=id::text
+    where id=$1 and auto_device=$2 and status='PENDING' returning id`, [invoice.id, observer]);
+  assert.equal(credited.length, 1);
+  expectStatus(await status(), 200);
+  assert.equal(expectStatus(await status(), 200).status, 'created');
   const setup = await readSetupUrl();
   const [owner] = await rows('select id, password_hash from users where email = $1', [ownerEmail]);
   assert.equal(owner.password_hash, 'unset');

@@ -40,7 +40,16 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm audit
+      - name: Offer pricing, bill emails and gateway tests
+        run: node --import tsx --test scripts/*.test.ts gateway/test-*.ts
       - run: npm run test:integration
+      - name: Billing and paid signup on the migrated test database
+        env:
+          DATABASE_URL: ${{ env.REGULR_TEST_DATABASE_URL }}
+        run: |
+          node --import tsx scripts/test-billing.ts
+          node --import tsx scripts/test-paid-signup.cjs --monthly
+          node --import tsx scripts/test-paid-signup.cjs
       - run: npm run cf:build
 
   platform-console:
