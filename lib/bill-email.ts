@@ -4,8 +4,7 @@ import { platformDomain } from '@/lib/hostnames';
 import { formatMoney } from '@/lib/money';
 import { appTimeZone } from '@/lib/time';
 
-const esc = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+import { esc, orderSystem, guestEmail, table, caption } from './guest-email';
 
 export type BillInput = {
   to: string;
@@ -111,82 +110,63 @@ export function billEmail(input: BillInput): Email {
     ...(input.orderUrl ? ['', `Follow your order: ${input.orderUrl}`] : []),
     '',
     [r.name, r.address, r.phone].filter(Boolean).join(' · '),
+    '',
+    orderSystem,
   ].join('\n');
 
   /* --------------------------------- html --------------------------------- */
 
-  const row = (label: string, value: string, opts: { strong?: boolean; tone?: string } = {}) =>
-    `<tr><td style="padding:4px 0;font-size:14px;color:${opts.tone ?? (opts.strong ? '#111827' : '#6b7280')};${opts.strong ? 'font-weight:700;font-size:16px;' : ''}">${esc(label)}</td>` +
-    `<td align="right" style="padding:4px 0;font-size:14px;color:${opts.tone ?? '#111827'};${opts.strong ? 'font-weight:700;font-size:16px;' : ''}white-space:nowrap">${esc(value)}</td></tr>`;
+  const detail = (label: string, value: string) =>
+    `<tr><td width="64" valign="top" style="padding:2px 0;color:#b0a497">${label}</td>
+<td style="padding:2px 0;font-weight:600">${esc(value)}</td></tr>`;
 
-  const itemsHtml = o.items
-    .map(
-      (i) => `<tr>
-<td valign="top" style="padding:10px 0;border-bottom:1px solid #f0f0f3;font-size:14px;color:#111827">
-<span style="display:inline-block;min-width:26px;color:#6b7280;font-weight:600">${i.quantity}×</span>${esc(i.name)}
-${i.note ? `<div style="padding-left:26px;font-size:12px;color:#6b7280;margin-top:2px">Note: ${esc(i.note)}</div>` : ''}
+  const row = (label: string, value: string, color = '#f7f0e6') =>
+    `<tr style="color:${color}"><td style="padding:4px 0">${esc(label)}</td>
+<td align="right" valign="top" style="padding:4px 0 4px 8px;white-space:nowrap">${esc(value)}</td></tr>`;
+
+  // Let prices size their own column and wrap long descriptions in the space left.
+  const lines = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="overflow-wrap:anywhere">';
+  const items = (list: typeof o.items) => lines + list.map((i) => `<tr>
+<td valign="top" style="padding:10px 0;border-bottom:1px solid #3a3028">
+<b style="color:#ff8f3d">${i.quantity}×</b> ${esc(i.name)}
+${i.note ? `<div style="font-size:14px;color:#b0a497;margin-top:2px">Note: ${esc(i.note)}</div>` : ''}
 </td>
-<td valign="top" align="right" style="padding:10px 0;border-bottom:1px solid #f0f0f3;font-size:14px;color:#111827;white-space:nowrap">${esc(money(i.price * i.quantity))}</td>
-</tr>`,
-    )
-    .join('');
+<td align="right" valign="top" style="padding:10px 0 10px 8px;border-bottom:1px solid #3a3028;white-space:nowrap">${esc(money(i.price * i.quantity))}</td>
+</tr>`).join('') + '</table>';
 
-  const addedHtml =
-    added.length > 0
-      ? `<tr><td style="padding:14px 28px 6px">
-<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:12px 14px">
-<p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#c2410c">Added just now</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-${added
-  .map(
-    (i) => `<tr>
-<td valign="top" style="padding:4px 0;font-size:14px;color:#111827"><span style="display:inline-block;min-width:26px;color:#c2410c;font-weight:700">+${i.quantity}×</span>${esc(i.name)}${i.note ? `<div style="padding-left:26px;font-size:12px;color:#6b7280;margin-top:1px">Note: ${esc(i.note)}</div>` : ''}</td>
-<td valign="top" align="right" style="padding:4px 0;font-size:14px;color:#111827;white-space:nowrap">${esc(money(i.price * i.quantity))}</td>
-</tr>`,
-  )
-  .join('')}
+  const footer = [r.address, r.phone].filter(Boolean).map((s) => esc(s as string)).join('<br>');
+  const html = guestEmail(
+    r.name,
+    input.updated ? 'Updated bill' : 'Your bill',
+    `<tr><td class="section" style="padding:20px 24px;border-bottom:1px dashed #514237">
+<p style="margin:0 0 14px">Hi ${esc(first)}, ${input.updated ? 'we’ve added your new items to the bill below.' : 'thanks for your order!'}</p>
+${table}
+${detail('Order', '#' + o.orderNumber)}
+${detail('Date', when)}
+${o.tableLabel ? detail('Table', o.tableLabel) : ''}
+</table>
+</td></tr>
+<tr><td class="section" style="padding:20px 24px 24px">
+${added.length ? `<div style="margin-bottom:20px;padding:12px;background:#211b16;border-radius:10px">
+<div style="${caption};color:#ffb830">Added just now</div>${items(added)}</div>` : ''}
+<div style="${caption};color:#b0a497">${added.length ? 'Full updated bill' : 'Your items'}</div>
+${items(o.items)}
+<div style="padding:10px 0">
+${lines}
+${row('Item total', money(o.subtotal))}
+${o.discount > 0 ? row(discountLabel, '− ' + money(o.discount), '#7ee081') : ''}
+${o.tax > 0 ? row(taxLabel, money(o.tax)) : ''}
 </table>
 </div>
-</td></tr>`
-      : '';
-
-  const footer = [r.address, r.phone].filter(Boolean).map((s) => esc(s as string)).join(' · ');
-
-  const html = `<!doctype html>
-<html><body style="margin:0;padding:24px 12px;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px;overflow:hidden">
-<tr><td style="padding:28px 28px 20px;border-bottom:1px dashed #e5e7eb">
-<p style="margin:0;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#6b7280">${input.updated ? 'Updated bill' : 'Bill'}</p>
-<h1 style="margin:4px 0 0;font-size:22px;line-height:1.3">${esc(r.name)}</h1>
-<p style="margin:10px 0 0;font-size:14px;line-height:1.6;color:#374151">Hi ${esc(first)}, ${esc(intro)}</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;background:#f9fafb;border-radius:10px">
-<tr><td style="padding:12px 14px;font-size:13px;color:#6b7280">Order<br><b style="color:#111827;font-size:14px">#${esc(o.orderNumber)}</b></td>
-<td style="padding:12px 14px;font-size:13px;color:#6b7280">Date<br><b style="color:#111827;font-size:14px">${esc(when)}</b></td>
-${o.tableLabel ? `<td style="padding:12px 14px;font-size:13px;color:#6b7280">Table<br><b style="color:#111827;font-size:14px">${esc(o.tableLabel)}</b></td>` : ''}
-</tr></table>
-</td></tr>
-${addedHtml}
-<tr><td style="padding:8px 28px 4px">
-${added.length > 0 ? `<p style="margin:10px 0 4px;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#6b7280">Full updated bill · #${esc(o.orderNumber)}</p>` : ''}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${itemsHtml}</table>
-</td></tr>
-<tr><td style="padding:12px 28px 24px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-${row('Item total', money(o.subtotal))}
-${o.discount > 0 ? row(discountLabel, `− ${money(o.discount)}`, { tone: '#15803d' }) : ''}
-${o.tax > 0 ? row(taxLabel, money(o.tax)) : ''}
-<tr><td colspan="2" style="padding-top:8px;border-top:1px solid #e5e7eb"></td></tr>
-${row('Total', money(o.total), { strong: true })}
-</table>
-<p style="margin:14px 0 0;font-size:13px;line-height:1.6;color:#6b7280">Pay at the counter or to your server after your meal.</p>
-${o.note ? `<p style="margin:12px 0 0;padding:10px 12px;background:#f9fafb;border-radius:8px;font-size:13px;color:#374151"><b>Your note:</b> ${esc(o.note)}</p>` : ''}
-${input.orderUrl ? `<p style="margin:18px 0 0"><a href="${esc(input.orderUrl)}" style="display:inline-block;background:#111827;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 18px;border-radius:999px">Follow your order</a></p>` : ''}
-</td></tr>
-${footer ? `<tr><td style="padding:16px 28px;background:#f9fafb;font-size:12px;line-height:1.6;color:#6b7280">${footer}</td></tr>` : ''}
-</table>
-</td></tr></table>
-</body></html>`;
+<div style="padding:10px 12px;background:#3a1d0e;border-radius:10px;font-size:19px;font-weight:bold">
+${lines}${row('Total', money(o.total), '#ffb830')}</table>
+</div>
+${o.note ? `<p style="margin:16px 0 0"><b>Your note:</b> ${esc(o.note)}</p>` : ''}
+<p style="margin:16px 0 0;font-size:14px;color:#b0a497">Pay at the counter or to your server after your meal.</p>
+${input.orderUrl ? `<div style="margin-top:18px;background-color:#ff6224;background-image:linear-gradient(180deg,#ff8a45,#ff5a1a);border-radius:999px;box-shadow:0 10px 32px -12px #ff6224;text-align:center"><a href="${esc(input.orderUrl)}" style="display:block;color:#1a0b02;font-weight:bold;text-decoration:none;line-height:48px">Follow your order</a></div>` : ''}
+</td></tr>`,
+    footer,
+  );
 
   return { to: input.to, subject, text, html, headers };
 }

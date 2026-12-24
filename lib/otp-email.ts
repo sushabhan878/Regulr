@@ -1,8 +1,7 @@
 /** The verification code email a guest gets at the table. */
 import type { Email } from '@/lib/email';
 
-const esc = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+import { esc, orderSystem, guestEmail } from './guest-email';
 
 export function otpEmail(input: { to: string; code: string; restaurantName: string; minutes: number }): Email {
   const subject = `${input.code} is your code for ${input.restaurantName}`;
@@ -14,18 +13,23 @@ export function otpEmail(input: { to: string; code: string; restaurantName: stri
     `It expires in ${input.minutes} minutes. Do not share it with anyone.`,
     '',
     'If you did not ask for this code, you can ignore this email.',
+    '',
+    orderSystem,
   ].join('\n');
-  const html = `<!doctype html>
-<html><body style="margin:0;padding:24px 12px;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:12px;padding:28px">
-<tr><td>
-<p style="margin:0 0 12px;font-size:15px;line-height:1.6">Your verification code for <b>${esc(input.restaurantName)}</b> is:</p>
-<p style="margin:0 0 16px;font-family:Consolas,Menlo,monospace;font-size:34px;font-weight:700;letter-spacing:8px">${esc(input.code)}</p>
-<p style="margin:0 0 8px;font-size:14px;line-height:1.6;color:#374151">It expires in ${input.minutes} minutes. Do not share it with anyone.</p>
-<p style="margin:0;font-size:13px;line-height:1.6;color:#6b7280">If you did not ask for this code, you can ignore this email.</p>
-</td></tr></table>
-</td></tr></table>
-</body></html>`;
+  const html = guestEmail(
+    input.restaurantName,
+    'Email verification',
+    `<tr><td class="section" align="center" style="padding:28px 24px">
+<h2 style="margin:0;font-size:22px">Verify your email</h2>
+<p style="margin:6px 0 20px;color:#b0a497">Enter this code on the ordering page.</p>
+<div style="background:#3a1d0e;border-radius:12px;padding:18px 0">
+<div style="font:bold 32px/1.3 Consolas,monospace;letter-spacing:5px;padding-left:5px;color:#ffb830;white-space:nowrap">${esc(input.code)}</div>
+<div style="margin-top:6px;color:#f7f0e6;font-size:14px">Expires in ${input.minutes} minutes</div>
+</div>
+<p style="margin:18px 0 0">Keep this code private. Don’t share it with anyone.</p>
+</td></tr>`,
+    'If you didn’t request this code, you can ignore this email.',
+  );
+
   return { to: input.to, subject, text, html };
 }
