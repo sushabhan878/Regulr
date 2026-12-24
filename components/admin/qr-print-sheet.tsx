@@ -39,32 +39,30 @@ export function QrPrintSheet({
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 print:gap-0">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 print:grid-cols-2 print:gap-0">
         {tables.map((table) => (
           <div
             key={table.id}
-            className="flex break-inside-avoid flex-col items-center rounded-card border border-dashed border-border p-5 text-center print:border-black/30"
+            className="flex break-inside-avoid flex-col items-center rounded-card border border-dashed bg-white text-center"
+            style={{ color: '#1a120c', borderColor: '#bcafa4', padding: '14px 12px', overflowWrap: 'anywhere', colorScheme: 'light' }}
           >
-            <p className="text-[16.5px] font-bold">{restaurantName}</p>
+            <p style={{ fontSize: 18, fontWeight: 800, lineHeight: 1.2 }}>{restaurantName}</p>
             {tagline && (
-              <p className="text-[12px] text-muted">{tagline}</p>
+              <p style={{ fontSize: 12, color: '#594639' }}>{tagline}</p>
             )}
 
-            <div className="my-3 rounded-lg border border-black/10 bg-white p-2">
+            <div style={{ margin: '2px 0 10px' }}>
               <QrCode
                 value={`${origin}/?table=${table.qrToken}`}
                 size={168}
-                alt={`QR for table ${table.number}`}
+                table={table}
               />
             </div>
 
-            <p className="text-[24px] font-extrabold leading-none">
-              {table.label ?? `Table ${table.number}`}
-            </p>
-            <p className="mt-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">
+            <p style={{ fontSize: 13, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#ad3605' }}>
               Scan to see the menu &amp; order
             </p>
-            <p className="mt-0.5 text-[11px] text-muted">
+            <p style={{ fontSize: 12, color: '#473a31' }}>
               No app needed · Pay at the counter
             </p>
           </div>

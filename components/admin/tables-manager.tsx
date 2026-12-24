@@ -157,12 +157,22 @@ export function TablesManager({ baseUrl }: { baseUrl: string }) {
     );
   }
 
+  const used = new Set(tables.map((table) => table.number));
+  const maxNumber = 999;
+  let next = Math.max(0, ...used) + 1;
+  // Once the highest allowed number is taken, reuse the first available gap.
+  if (next > maxNumber) {
+    next = 1;
+    while (used.has(next)) next++;
+  }
+  const full = next > maxNumber;
+
   return (
     <div className="flex min-h-[calc(100dvh-60px)] flex-col p-4 sm:p-6 lg:min-h-[calc(100dvh-76px)]">
       <div className="mb-4 flex flex-wrap gap-2">
         <Button
+          disabled={full}
           onClick={() => {
-            const next = Math.max(0, ...tables.map((t) => t.number)) + 1;
             setForm({ id: null, number: String(next), label: '', isActive: true });
             setErrors({});
           }}
@@ -171,10 +181,12 @@ export function TablesManager({ baseUrl }: { baseUrl: string }) {
         </Button>
         <Button
           variant="secondary"
-          onClick={() => setBulk({ from: '1', to: '20' })}
+          disabled={full}
+          onClick={() => setBulk({ from: String(next), to: String(Math.min(next + 19, maxNumber)) })}
         >
           <Icon name="grid" size={16} /> Add a range
         </Button>
+        {full && <span className="self-center text-sm text-muted">All 999 table numbers are in use.</span>}
         {tables.length > 0 && (
           <Link
             href="/admin/tables/print"
@@ -219,7 +231,7 @@ export function TablesManager({ baseUrl }: { baseUrl: string }) {
                 className="mx-auto mt-3 block rounded-control border border-border bg-white p-2"
                 aria-label={`Show QR for table ${table.number}`}
               >
-                <QrCode value={qrUrl(table)} size={120} />
+                <QrCode table={table} value={qrUrl(table)} size={120} />
               </button>
 
               <div className="mt-3 flex gap-1.5">
@@ -228,7 +240,7 @@ export function TablesManager({ baseUrl }: { baseUrl: string }) {
                   variant="secondary"
                   className="flex-1"
                   onClick={() =>
-                    downloadQr(qrUrl(table), `table-${table.number}-qr.png`)
+                    downloadQr(qrUrl(table), table)
                   }
                 >
                   <Icon name="download" size={14} /> PNG
@@ -360,7 +372,7 @@ export function TablesManager({ baseUrl }: { baseUrl: string }) {
           preview && (
             <Button
               onClick={() =>
-                downloadQr(qrUrl(preview), `table-${preview.number}-qr.png`)
+                downloadQr(qrUrl(preview), preview)
               }
             >
               <Icon name="download" size={16} /> Download PNG
@@ -371,7 +383,7 @@ export function TablesManager({ baseUrl }: { baseUrl: string }) {
         {preview && (
           <div className="text-center">
             <div className="mx-auto inline-block rounded-card border border-border bg-white p-4">
-              <QrCode value={qrUrl(preview)} size={240} />
+              <QrCode table={preview} value={qrUrl(preview)} size={240} />
             </div>
             <p className="mt-3 break-all text-[13.5px] text-muted">
               {qrUrl(preview)}
